@@ -322,7 +322,9 @@ details.settings[open] summary{background:var(--fill-2);color:var(--ink)}
 .scrim{position:absolute;inset:0;background:rgb(8 10 14 / .32);-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2);opacity:0;transition:opacity .45s ease}
 .mediastage.on .scrim{opacity:1}
 .mediastage.collapsing .scrim{opacity:0}
-.mdeck{position:absolute;inset:0;display:grid;place-items:center;container-type:size;overflow:hidden}
+.mdeck{position:absolute;top:calc(var(--sat) + 10px);bottom:calc(var(--player-b) + 64px);left:var(--vis-left);right:0;display:grid;place-items:center;container-type:size;overflow:hidden}
+body.present.playing .mdeck{top:0;bottom:0}
+.mediastage[data-style="cinema"] .mdeck{top:0;bottom:0}
 .mc{grid-area:1 / 1;position:relative;will-change:transform;transform-origin:50% 50%}
 .mc .ph{position:relative;overflow:hidden;background:#0d0e10;display:grid;place-items:center}
 .mc .ph img,.mc .ph video{display:block;max-width:min(78vw,560px);max-height:min(58vh,620px);max-width:min(78cqw,560px);max-height:min(60cqh,620px);object-fit:contain;transform-origin:50% 50%}
@@ -341,10 +343,11 @@ details.settings[open] summary{background:var(--fill-2);color:var(--ink)}
 .mediastage[data-style="cinema"] .mc{position:absolute;inset:0;background:#000}
 .mediastage[data-style="cinema"] .mc .ph{position:absolute;inset:0}
 .mediastage[data-style="cinema"] .mc .ph img,.mediastage[data-style="cinema"] .mc .ph video{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
-.mediastage[data-style="cinema"] .mc .cap{position:absolute;left:0;right:0;bottom:0;padding:72px 22px calc(28px + var(--sab));background:linear-gradient(transparent,rgb(0 0 0 / .62));color:#fff}
+.mediastage[data-style="cinema"] .mc .cap{position:absolute;left:0;right:0;bottom:0;padding:72px 22px calc(var(--player-b) + 80px);background:linear-gradient(transparent,rgb(0 0 0 / .62));color:#fff}
 .mediastage[data-style="cinema"] .mc .cap .t{font-size:clamp(20px,5.2cqw,34px);white-space:normal}
 .mediastage[data-style="cinema"] .mc .cap .n,.mediastage[data-style="cinema"] .mc .cap .c{color:#ffffffb3}
 .mediastage[data-style="cinema"] .mc .vbar{bottom:0;height:2px}
+body.present.playing .mediastage[data-style="cinema"] .mc .cap{padding-bottom:calc(32px + var(--sab))}
 
 /* Harita işaretleri */
 .pin{position:relative;width:24px;height:24px;border-radius:50%;background:var(--glass-strong);color:var(--ink);border:1.5px solid var(--ink);display:grid;place-items:center;font:600 9.5px var(--mono);box-shadow:0 3px 10px rgb(0 0 0 / .18)}
@@ -1822,6 +1825,7 @@ async function playMedia(stopIdx, opts = {}){
   const far = Math.ceil(Math.hypot(Math.max(origin.x, W - origin.x), Math.max(origin.y, H - origin.y))) + 20;
   deck.innerHTML = '';
   stage.classList.add('on');
+  const dr = deck.getBoundingClientRect(), OX = dr.left - fr.left, OY = dr.top - fr.top, CX = OX + dr.width / 2, CY = OY + dr.height / 2;
   const cards = [];
   for (let k = 0; k < items.length && !cancelled; k++){
     const it = items[k], u = await mediaURL(it.id);
@@ -1845,12 +1849,12 @@ async function playMedia(stopIdx, opts = {}){
     card.style.visibility = '';
     if (!reduce){
       if (style === 'cinema'){
-        if (k === 0) anim8(card, [{clipPath:`circle(0px at ${origin.x}px ${origin.y}px)`}, {clipPath:`circle(${far}px at ${origin.x}px ${origin.y}px)`}], {duration:780, easing:'cubic-bezier(.65,0,.35,1)'});
+        if (k === 0) anim8(card, [{clipPath:`circle(0px at ${origin.x - OX}px ${origin.y - OY}px)`}, {clipPath:`circle(${far}px at ${origin.x - OX}px ${origin.y - OY}px)`}], {duration:780, easing:'cubic-bezier(.65,0,.35,1)'});
         else anim8(card, [{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'});
       } else {
         const big = Math.max(card.offsetWidth, card.offsetHeight) || 300;
         const from = k === 0
-          ? `translate(${(origin.x - W / 2).toFixed(1)}px, ${(origin.y - H / 2).toFixed(1)}px) rotate(${(rot - 14).toFixed(1)}deg) scale(${Math.max(.04, 34 / big).toFixed(3)})`
+          ? `translate(${(origin.x - CX).toFixed(1)}px, ${(origin.y - CY).toFixed(1)}px) rotate(${(rot - 14).toFixed(1)}deg) scale(${Math.max(.04, 34 / big).toFixed(3)})`
           : `translate(${(W * .62).toFixed(0)}px, ${rnd(-40, 20).toFixed(0)}px) rotate(${(rot + 16).toFixed(1)}deg) scale(.96)`;
         anim8(card, [{transform:from, opacity:k === 0 ? .5 : 0}, {transform:rest, opacity:1}], {duration:k === 0 ? 760 : 580, easing:'cubic-bezier(.2,.9,.25,1.14)'});
       }
@@ -1892,12 +1896,12 @@ async function playMedia(stopIdx, opts = {}){
       stage.classList.add('collapsing');
       if (style === 'cinema'){
         const top = live[live.length - 1];
-        await anim8(top, [{clipPath:`circle(${far + 200}px at ${tx}px ${ty}px)`}, {clipPath:`circle(23px at ${tx}px ${ty}px)`}], {duration:720, easing:'cubic-bezier(.65,0,.35,1)', fill:'forwards'});
+        await anim8(top, [{clipPath:`circle(${far + 200}px at ${tx - OX}px ${ty - OY}px)`}, {clipPath:`circle(23px at ${tx - OX}px ${ty - OY}px)`}], {duration:720, easing:'cubic-bezier(.65,0,.35,1)', fill:'forwards'});
       } else {
         const ps = live.map((c, j) => {
           const big = Math.max(c.offsetWidth, c.offsetHeight) || 300;
           return anim8(c, [{transform:c.style.transform || 'none', opacity:1, filter:c.style.filter || 'none'},
-            {transform:`translate(${(tx - W / 2).toFixed(1)}px, ${(ty - H / 2).toFixed(1)}px) rotate(0deg) scale(${Math.max(.04, 46 / big).toFixed(3)})`, opacity:j === live.length - 1 ? .9 : 0, filter:'none'}],
+            {transform:`translate(${(tx - CX).toFixed(1)}px, ${(ty - CY).toFixed(1)}px) rotate(0deg) scale(${Math.max(.04, 46 / big).toFixed(3)})`, opacity:j === live.length - 1 ? .9 : 0, filter:'none'}],
             {duration:660, delay:(live.length - 1 - j) * 40, easing:'cubic-bezier(.65,0,.25,1)', fill:'forwards'});
         });
         await Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, 900))]);
