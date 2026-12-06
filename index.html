@@ -2071,20 +2071,19 @@ function vxTheme(){
     line:v('--glass-line', dark ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.72)'), halo:v('--halo', dark ? 'rgba(14,16,20,.85)' : 'rgba(255,255,255,.92)'), bg:v('--map-bg', dark ? '#15171b' : '#e9eaec')};
 }
 
-/* Harita karoları: CORS ile yüklenir (canvas kirlenmesin), "Sade" ve koyu tema filtreleri karo başına bir kez uygulanır */
-function vxLook(im, look){
-  if (!look) return im;
-  try {
-    const c = document.createElement('canvas'); c.width = im.naturalWidth || 256; c.height = im.naturalHeight || 256;
-    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
-    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
-    for (let i = 0; i < p.length; i += 4){
-      if (look === 'satD'){ p[i] *= .8; p[i+1] *= .8; p[i+2] *= .8; continue; }
-      const L0 = .2126 * p[i] + .7152 * p[i+1] + .0722 * p[i+2];
-      p[i] = p[i+1] = p[i+2] = look === 'sade' ? ((L0 - 127.5) * .92 + 127.5) * 1.05 : ((255 - L0) * .78 - 127.5) * .92 + 127.5;
-    }
-    x.putImageData(d, 0, 0); return c;
-  } catch(e){ return im; }
+/* Harita karoları: CORS ile yüklenir (canvas kirlenmesin). "Sade" ve koyu tema görünümü her karede tüm haritaya
+   karıştırma modlarıyla uygulanır; karo başına ayrı tuval açılmaz (iPhone Safari'nin tuval belleği sınırı). */
+function vxLookPass(c, look, w, h){
+  if (!look) return;
+  c.save();
+  if (look === 'satD'){ c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(0, 0, w, h); c.restore(); return; }
+  c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, w, h);
+  if (look === 'sade'){ c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(0, 0, w, h); }
+  else {
+    c.globalCompositeOperation = 'difference'; c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = 'rgba(0,0,0,.24)'; c.fillRect(0, 0, w, h);
+  }
+  c.restore();
 }
 function vxTiles(src, dark, cap){
   const cache = new Map(); let fails = 0, oks = 0;
@@ -2101,16 +2100,16 @@ function vxTiles(src, dark, cap){
     e = {img:null, done:false};
     e.p = new Promise(res => {
       const im = new Image(); im.crossOrigin = 'anonymous';
-      const end = ok => { if (e.done) return; e.done = true; if (ok){ oks++; e.img = vxLook(im, look); } else fails++; res(); };
+      const end = ok => { if (e.done) return; e.done = true; if (ok){ oks++; e.img = im; } else fails++; res(); };
       im.onload = () => end(true); im.onerror = () => end(false);
       setTimeout(() => end(false), 15000);
       im.src = url(z, x, y);
     });
     cache.set(key, e);
-    while (cache.size > cap) cache.delete(cache.keys().next().value);
+    while (cache.size > cap){ const k0 = cache.keys().next().value, old = cache.get(k0); cache.delete(k0); if (old && old.img){ old.img.onload = old.img.onerror = null; old.img = null; } }
     return e;
   }
-  return {get, stats:() => ({fails, oks}), clear:() => cache.clear()};
+  return {get, look, stats:() => ({fails, oks}), clear:() => cache.clear()};
 }
 
 /* İkonlar: ulaşım ikonları SVG'den resme çevrilir (yürüyüşte iki bacak karesi) */
@@ -2365,18 +2364,22 @@ function vxTileList(X){
 }
 function vxDrawTiles(c, X, list){
   c.fillStyle = X.TH.bg; c.fillRect(0, 0, X.Wl, X.Hl);
-  const ov = .6 / X.k;
+  const ov = .6 / X.k, miss = [];
   for (const t of list){
+    let hit = false;
     if (t.e.img){ try { c.drawImage(t.e.img, t.dx, t.dy, t.ts + ov, t.ts + ov); } catch(e){} continue; }
     for (let d = 1; d <= 4 && t.z - d >= 0; d++){   /* eksik karo: üst seviyedeki karonun bir parçasını büyüt */
       const pe = X.tiles.get(t.z - d, t.x >> d, t.y >> d, true);
       if (pe && pe.img){
         const n = 2 ** t.z, xx = ((t.x % n) + n) % n, sz = 256 >> d, pw = pe.img.width || 256, f = pw / 256;
         try { c.drawImage(pe.img, (xx - ((xx >> d) << d)) * sz * f, (t.y - ((t.y >> d) << d)) * sz * f, sz * f, sz * f, t.dx, t.dy, t.ts + ov, t.ts + ov); } catch(e){}
-        break;
+        hit = true; break;
       }
     }
+    if (!hit) miss.push(t);
   }
+  vxLookPass(c, X.tiles.look, X.Wl, X.Hl);
+  if (miss.length){ c.fillStyle = X.TH.bg; miss.forEach(t => c.fillRect(t.dx, t.dy, t.ts + ov, t.ts + ov)); }
 }
 function vxPoly(c, X, P){
   const f = 2 ** X.cam.z, ox = X.cam.p.x, oy = X.cam.p.y, hw = X.Wl / 2, hh = X.Hl / 2;
