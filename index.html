@@ -257,6 +257,11 @@ body.dragging-list{-webkit-user-select:none;user-select:none}
 .pl[aria-pressed="false"] .on-ic{display:none}
 .pl[aria-pressed="true"] .off-ic{display:none}
 .pl.rec .dotrec{width:10px;height:10px;border-radius:50%;background:var(--danger)}
+.pl.anim-only{display:none}
+body.anim-on .pl.anim-only{display:flex}
+body.anim-on .track{cursor:pointer}
+.bar{transition:transform .15s;transform-origin:50% 50%}
+body.anim-on .track:hover .bar{transform:scaleY(2)}
 details.settings{position:relative;flex:none}
 details.settings summary{list-style:none}
 details.settings summary::-webkit-details-marker{display:none}
@@ -408,6 +413,10 @@ body.recording .recdot{display:block}
   body.present{--player-b:calc(16px + var(--sab))}
   .mcard{max-width:94%}
 }
+@media (max-width:760px){
+  body.anim-on .player .idle-only{display:none!important}
+  body.anim-on .pl.anim-only{padding:0 9px}
+}
 @media (max-width:380px){
   .stat span{font-size:8.5px}
   .stat b{font-size:16px}
@@ -464,12 +473,14 @@ body.recording .recdot{display:block}
     <div class="recdot" aria-hidden="true"></div>
     <div class="player glass" id="player">
       <button class="play" id="playBtn" aria-label="Animasyonu oynat"></button>
-      <div class="track"><div class="lbl" id="trackLbl">Oynatmaya hazır</div><div class="bar"><i id="progBar"></i></div></div>
+      <button class="pl anim-only" id="restartBtn" title="Baştan oynat" aria-label="Baştan oynat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg></button>
+      <button class="pl anim-only" id="stopBtn" title="Durdur ve düzenlemeye dön" aria-label="Animasyonu durdur"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
+      <div class="track" title="Dokunarak ileri/geri sar"><div class="lbl" id="trackLbl">Oynatmaya hazır</div><div class="bar"><i id="progBar"></i></div></div>
       <button class="pl" id="mediaBtn" aria-pressed="true" title="Duraklarda medyayı göster">
         <svg class="on-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 15.5l4.5-4 4 3.5 3-2.5 5.5 4.5"/><circle cx="15.5" cy="9.5" r="1.4"/></svg>
         <svg class="off-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3" opacity=".5"/><path d="M4 4l16 16"/></svg>
         <span class="t" id="mediaLbl">Medya açık</span></button>
-      <details class="settings" id="settings">
+      <details class="settings idle-only" id="settings">
         <summary class="pl" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="t">Ayarlar</span></summary>
         <div class="popover glass">
           <h4>Animasyon</h4>
@@ -481,8 +492,8 @@ body.recording .recdot{display:block}
           <label>Sunum kadrajı <select id="ratio"><option value="r916" selected>9:16 Reels</option><option value="r45">4:5 Gönderi</option><option value="r169">16:9 YouTube</option><option value="full">Tam ekran</option></select></label>
         </div>
       </details>
-      <button class="pl" id="presentBtn" title="Sunum modu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/></svg><span class="t">Sunum</span></button>
-      <button class="pl rec" id="recBtn" title="Videoyu kaydet"><span class="dotrec"></span><span class="t">Kaydet</span></button>
+      <button class="pl idle-only" id="presentBtn" title="Sunum modu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/></svg><span class="t">Sunum</span></button>
+      <button class="pl rec idle-only" id="recBtn" title="Videoyu kaydet"><span class="dotrec"></span><span class="t">Kaydet</span></button>
     </div>
     <button class="chip glass exit-present" id="exitPresent">Çık</button>
     <div class="toast glass" id="toast" hidden></div>
@@ -500,6 +511,7 @@ const newId = p => p + Date.now().toString(36) + (++uid).toString(36);
 const fmtKm = m => (m/1000).toFixed(m < 10000 ? 2 : m < 100000 ? 1 : 0);
 const fmtMin = n => n < 60 ? `${Math.max(1, Math.round(n))} dk` : `${Math.floor(n/60)} sa ${Math.round(n%60)} dk`;
 const pad2 = n => String(n).padStart(2, '0');
+const hhmm = ms => { const d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const isMobile = () => matchMedia('(max-width:760px)').matches;
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1393,11 +1405,16 @@ $('mediaBtn').onclick = () => { mediaOn = !mediaOn; syncMediaBtn(); try { localS
 function buildTimeline(){
   const [vf, vl] = visRange();
   const segs = [];
+  const pad = camPad();
   for (let i = vf; i < vl; i++){
     const s = S.segs[i], g = s.geom || segPts(i);
     const cum = [0]; for (let k = 1; k < g.length; k++) cum.push(cum[k-1] + hav(g[k-1], g[k]));
     const len = cum[cum.length-1];
-    segs.push({g, cum, len, mode:s.mode, i, k:segs.length, vis:!S.stops[i].hidden, zoom: len < 2500 ? 16.5 : len < 12000 ? 14.5 : len < 60000 ? 12 : len < 300000 ? 9 : 0});
+    const b = L.latLngBounds(g);
+    let z = map.getBoundsZoom(b, false, pad);
+    if (!isFinite(z)) z = 15;
+    const cap = MODES[s.mode].icon === 'walk' ? 17 : 16.5;
+    segs.push({g, cum, len, mode:s.mode, i, k:segs.length, vis:!S.stops[i].hidden, camZ:Math.max(2, Math.min(cap, z)), center:b.getCenter()});
   }
   const w = segs.map(s => Math.min(Math.sqrt(Math.max(s.len, 250)), 110));
   const total = +$('dur').value * 1000, pause = 750;
@@ -1405,7 +1422,9 @@ function buildTimeline(){
   const sumW = w.reduce((a, b) => a + b, 0) || 1;
   let t = 0;
   segs.forEach((s, k) => { s.t0 = t; s.pauseEnd = t + (s.vis ? pause : 0); s.t1 = s.pauseEnd + moveTotal * w[k] / sumW; t = s.t1; });
-  return {segs, end:t + 1300, vf, vl};
+  segs.forEach((s, k) => { const p = segs[k-1]; s.arrZ = Math.min(17.5, (p ? Math.max(p.camZ, s.camZ) : s.camZ) + .7); });
+  const last = segs[segs.length - 1];
+  return {segs, end:t + 1300, vf, vl, endZ:Math.min(17.5, last.camZ + .7)};
 }
 function pointAtDist(s, d){
   let k = 1;
@@ -1427,15 +1446,40 @@ function caption(k, v, s, color){
   $('caption').hidden = false; $('caption').style.setProperty('--capc', color || 'var(--ink)');
   $('capK').textContent = k; $('capV').textContent = v; $('capS').textContent = s || '';
 }
-function camFor(s){ if (s.zoom) centerOn(s.g[0], s.zoom); else map.fitBounds(L.latLngBounds(s.g), {...fitPad(), animate:false}); }
 function moverEl(){ const a = anim; if (!a.mvEl || !a.mvEl.isConnected){ const root = a.mover.getElement(); a.mvEl = root && root.querySelector('.mv'); a.orEl = root && root.querySelector('.mv-orient'); } return a.mvEl; }
 
-function play(){
+/* ---------- Akıllı kamera ----------
+   Her bölümün yakınlığı, o bölüm ekranın görünen kısmına sığacak şekilde hesaplanır (telefonda alt panel düşülür).
+   Duraklarda biraz yaklaşır, yolda hafifçe uzaklaşır; tüm geçişler yumuşak takip ile olur, ani atlama yoktur. */
+function camPad(){
+  const p = fitPad();
+  return p.padding ? L.point(p.padding[0] * 2, p.padding[1] * 2)
+    : L.point(p.paddingTopLeft[0] + p.paddingBottomRight[0], p.paddingTopLeft[1] + p.paddingBottomRight[1]);
+}
+function camStep(dt, pos, zd){
+  const a = anim, P = map.project(L.latLng(pos), 0);
+  if (!a.cam) a.cam = {z:zd, p:P};
+  else {
+    const c = a.cam, dpx = P.distanceTo(c.p) * 2 ** c.z;
+    c.z += (zd - c.z) * (1 - Math.exp(-dt / 430));
+    c.p = c.p.add(P.subtract(c.p).multiplyBy(1 - Math.exp(-dt / (dpx > 1500 ? 430 : 140))));
+  }
+  centerOn(map.unproject(a.cam.p, 0), a.cam.z);
+}
+function camSettled(pos, z){
+  const c = anim.cam; if (!c) return true;
+  return Math.abs(c.z - z) < .06 && map.project(L.latLng(pos), 0).distanceTo(c.p) * 2 ** c.z < 4;
+}
+const follows = () => $('follow').checked;
+
+function play(opts = {}){
   const [vf, vl] = visRange();
   if (vf < 0 || vf === vl){ toast(S.stops.length < 2 ? 'Animasyon için en az iki durak gerekli' : 'Animasyon için en az iki görünür durak gerekli'); return false; }
+  if (typeof recActive === 'function' && recActive()){ toast('Rota kaydı sürerken animasyon oynatılamaz'); return false; }
   stopAnim(true); setActive(-1); setClickAdd(false);
   $('settings').open = false;
   if (isMobile() && !document.body.classList.contains('present')) setSheet('peek');
+  map.options.zoomSnap = 0;
   const tl = buildTimeline();
   bubbleLayer.clearLayers();
   lineLayer.eachLayer(l => l.setStyle && l.setStyle({opacity:l.options.ghost || l.options.opacity === 0 ? 0 : .14}));
@@ -1444,9 +1488,18 @@ function play(){
     s.trail = L.polyline([], {color:mcol(m), weight:walk ? 2 : (m.air ? 3 : 5), opacity:walk ? .28 : 1, dashArray:walk ? null : dashFor(m), lineCap:'round', lineJoin:'round', interactive:false}).addTo(animLayer); });
   const mover = L.marker([S.stops[vf].lat, S.stops[vf].lng], {icon:moverIcon(tl.segs[0].mode), interactive:false, keyboard:false, zIndexOffset:3000}).addTo(animLayer);
   anim = {tl, mover, start:performance.now(), elapsed:0, paused:false, holding:false, curMode:tl.segs[0].mode, lastSeg:-1, capSeg:-1,
-          revealed:new Set(), shown:new Set(), camZoom:tl.segs[0].zoom, prevLP:null, mirror:false, heading:0, foot:null, lastFx:0};
-  if ($('follow').checked) camFor(tl.segs[0]); else fitTo(L.latLngBounds(tl.segs.flatMap(s => s.g)), {animate:false});
-  document.body.classList.add('playing');
+          revealed:new Set(), shown:new Set(), prevLP:null, mirror:false, heading:0, foot:null, lastFx:0, cam:null, lastNow:null, settle:null};
+  /* İleri/geri sarma: belirtilen ana atla, geçilen durakların medyasını baloncuk olarak göster */
+  const at = Math.max(0, Math.min(opts.at || 0, tl.end - 1));
+  if (at > 0){
+    anim.start = performance.now() - at;
+    const passed = tl.segs.filter(s => s.t0 < at).map(s => s.i);
+    if (at >= tl.segs[tl.segs.length - 1].t1) passed.push(tl.vl);
+    passed.forEach(i => { anim.shown.add(i); if (mediaOn && !S.stops[i].hidden && S.stops[i].media.length) addBubble(animLayer, i, 'quiet', false); });
+  }
+  if (opts.paused) anim.pauseAfterFirst = true;
+  if (!follows()) fitTo(L.latLngBounds(tl.segs.flatMap(s => s.g)), {animate:false});
+  document.body.classList.add('playing', 'anim-on');
   $('playBtn').innerHTML = PAUSE; $('playBtn').setAttribute('aria-label', 'Duraklat');
   requestAnimationFrame(tick);
   return true;
@@ -1466,11 +1519,17 @@ function hold(stopIdx){
   playMedia(stopIdx, {collapseTo:[st.lat, st.lng]}).then(done => {
     if (anim !== a) return;
     if (done) addBubble(animLayer, stopIdx, '', false);
-    a.start += performance.now() - hs; a.holding = false;
+    a.start += performance.now() - hs; a.holding = false; a.lastNow = null;
     if (!a.paused) requestAnimationFrame(tick);
   });
 }
 const wantsMedia = i => mediaOn && S.stops[i] && !S.stops[i].hidden && S.stops[i].media.length && !anim.shown.has(i);
+/* Medyalı bir durağa varınca: zaman durur, kamera durağa yerleşir, sonra medya açılır */
+function beginSettle(i, pos, z, now){
+  if (!follows()){ hold(i); return; }
+  anim.settle = {i, pos, z, since:now, last:now};
+  requestAnimationFrame(tick);
+}
 
 /* Araç yönü ve efektler */
 function orient(pos, s, frac){
@@ -1513,9 +1572,16 @@ function footprints(s, d){
 }
 function tick(now){
   const a = anim; if (!a || a.paused || a.holding) return;
+  const dt = a.lastNow == null ? 16 : Math.min(60, Math.max(0, now - a.lastNow)); a.lastNow = now;
+  if (a.settle){
+    a.start += now - a.settle.last; a.settle.last = now;
+    camStep(dt, a.settle.pos, a.settle.z);
+    if (camSettled(a.settle.pos, a.settle.z) || now - a.settle.since > 1300){ const i = a.settle.i; a.settle = null; hold(i); return; }
+    requestAnimationFrame(tick); return;
+  }
   const t = now - a.start; a.elapsed = t;
   $('progBar').style.width = Math.min(100, t / a.tl.end * 100) + '%';
-  let pos = null, waiting = false;
+  let pos = null, waiting = false, camPos = null, camZ = null;
   const nums = a.nums || (a.nums = visNums());
   for (const s of a.tl.segs){
     if (t < s.t0) break;
@@ -1523,47 +1589,59 @@ function tick(now){
     revealStop(s.i);
     const m = MODES[s.mode];
     if (a.lastSeg !== s.i){
-      a.lastSeg = s.i; a.camZoom = s.zoom; a.prevLP = null;
-      if ($('follow').checked && s.k > 0 && (s.zoom !== a.tl.segs[s.k-1].zoom || !s.zoom)) camFor(s);
+      a.lastSeg = s.i; a.prevLP = null;
       if (s.vis){
         const st = S.stops[s.i], nv = nextVis(s.i);
-        caption(`Durak ${pad2(nums[s.i])}`, st.name, st.note || `Sırada ${m.ad.toLowerCase()} ile ${nv >= 0 ? S.stops[nv].name : S.stops[s.i+1].name}`);
+        caption(`Durak ${pad2(nums[s.i])}${st.arr ? ' · ' + hhmm(st.arr) : ''}`, st.name, st.note || `Sırada ${m.ad.toLowerCase()} ile ${nv >= 0 ? S.stops[nv].name : S.stops[s.i+1].name}`);
         $('trackLbl').textContent = `${pad2(nums[s.i])} · ${st.name}`;
       }
       a.mover.setLatLng(s.g[0]);
-      if (wantsMedia(s.i)){ hold(s.i); return; }
+      if (wantsMedia(s.i)){ beginSettle(s.i, s.g[0], s.arrZ, now); return; }
     }
-    if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; }
+    if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; camPos = pos; camZ = s.arrZ; }
     else {
       if (a.curMode !== s.mode){ a.curMode = s.mode; a.mover.setIcon(moverIcon(s.mode)); a.mvEl = null; a.mirror = false; a.heading = 0; }
       if (a.capSeg !== s.i){
         a.capSeg = s.i;
         const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
-        caption(m.ad, `${from.name} → ${to.name}`, `${fmtKm(s.len)} km · yaklaşık ${fmtMin(s.len / 1000 / m.kmh * 60)}`, mcol(m));
+        const real = S.segs[s.i] && S.segs[s.i].durMs ? S.segs[s.i].durMs / 60000 : s.len / 1000 / m.kmh * 60;
+        caption(m.ad, `${from.name} → ${to.name}`, `${fmtKm(s.len)} km · ${S.segs[s.i] && S.segs[s.i].durMs ? '' : 'yaklaşık '}${fmtMin(real)}`, mcol(m));
       }
-      const frac = ease((t - s.pauseEnd) / (s.t1 - s.pauseEnd)), d = s.len * frac;
+      const raw = (t - s.pauseEnd) / (s.t1 - s.pauseEnd), frac = ease(raw), d = s.len * frac;
       const r = pointAtDist(s, d);
       s.trail.setLatLngs([...s.g.slice(0, r.k), r.p]);
       pos = r.p;
       orient(pos, s, frac);
       if (m.icon === 'walk') footprints(s, d);
       if (m.water && now - a.lastFx > (m.icon === 'gondola' ? 420 : 260)){ a.lastFx = now; fx('ripple', pos, mcol(m), 1700); }
+      /* Yolda hafifçe uzaklaş, varışa doğru yaklaş; uzun bölümlerde (uçuş vb.) bütün yolu kadraja al */
+      const breathe = s.camZ >= 13 ? .55 : .3;
+      camZ = s.camZ - breathe * Math.sin(Math.PI * raw);
+      const wgt = Math.max(0, Math.min(1, (11 - s.camZ) / 4));
+      camPos = wgt ? [pos[0] + (s.center.lat - pos[0]) * wgt, pos[1] + (s.center.lng - pos[1]) * wgt] : pos;
     }
   }
   const lastSeg = a.tl.segs[a.tl.segs.length - 1];
   if (t >= lastSeg.t1){
     const li = a.tl.vl; revealStop(li);
-    pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true;
+    pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true; camPos = pos; camZ = a.tl.endZ;
     if (a.capSeg !== 'end'){
       a.capSeg = 'end';
       caption('Son durak', S.stops[li].name, `${$('stTotal').textContent} km yol · ${$('stWalk').textContent} km yürüyüş · ${$('stSteps').textContent} adım`);
       $('trackLbl').textContent = `${pad2(nums[li])} · ${S.stops[li].name}`;
       a.mover.setLatLng(pos);
-      if (wantsMedia(li)){ hold(li); return; }
+      if (wantsMedia(li)){ beginSettle(li, pos, a.tl.endZ, now); return; }
     }
   }
   const el = moverEl(); if (el) el.classList.toggle('idle', waiting);
-  if (pos){ a.mover.setLatLng(pos); if ($('follow').checked && a.camZoom) centerOn(pos, map.getZoom()); }
+  if (pos) a.mover.setLatLng(pos);
+  if (camPos && follows()) camStep(dt, camPos, camZ);
+  if (a.pauseAfterFirst){
+    a.pauseAfterFirst = false; a.paused = true; a.elapsed = t;
+    if (el) el.classList.add('idle');
+    document.body.classList.remove('playing'); $('playBtn').innerHTML = PLAY; $('playBtn').setAttribute('aria-label', 'Devam et');
+    return;
+  }
   if (t >= a.tl.end){
     map.flyToBounds(L.latLngBounds(a.tl.segs.flatMap(s => s.g)), {...fitPad(), duration:1.4, maxZoom:16});
     finish(); return;
@@ -1579,18 +1657,33 @@ function finish(){
 function stopAnim(silent){
   cancelMedia();
   animLayer.clearLayers(); anim = null; $('caption').hidden = true; $('progBar').style.width = '0'; $('trackLbl').textContent = 'Oynatmaya hazır';
-  document.body.classList.remove('playing'); $('playBtn').innerHTML = PLAY; $('playBtn').setAttribute('aria-label', 'Animasyonu oynat');
+  document.body.classList.remove('playing', 'anim-on'); $('playBtn').innerHTML = PLAY; $('playBtn').setAttribute('aria-label', 'Animasyonu oynat');
+  map.options.zoomSnap = 0.25;
   if (!silent) renderAll(); else { drawLines(); drawPins(); drawBubbles(); }
 }
 $('playBtn').onclick = () => {
   if (anim && !anim.done){
-    if (anim.holding) return;
+    if (anim.holding || anim.settle) return;
     const el = moverEl();
     if (!anim.paused){ anim.paused = true; if (el) el.classList.add('idle'); document.body.classList.remove('playing'); $('playBtn').innerHTML = PLAY; $('playBtn').setAttribute('aria-label', 'Devam et'); return; }
-    anim.paused = false; anim.start = performance.now() - anim.elapsed; document.body.classList.add('playing'); $('playBtn').innerHTML = PAUSE; $('playBtn').setAttribute('aria-label', 'Duraklat'); requestAnimationFrame(tick); return;
+    anim.paused = false; anim.lastNow = null; anim.start = performance.now() - anim.elapsed; document.body.classList.add('playing'); $('playBtn').innerHTML = PAUSE; $('playBtn').setAttribute('aria-label', 'Duraklat'); requestAnimationFrame(tick); return;
   }
   play();
 };
+/* Baştan oynat, durdur, ilerleme çubuğuna dokunarak sar */
+$('restartBtn').onclick = () => { if (rec) return; play(); };
+function stopToEdit(){
+  stopAnim(false);
+  if (isMobile() && !presenting()) setSheet('half');
+  const b = visBounds(); if (b.isValid()) fitTo(b, {maxZoom:16});
+}
+$('stopBtn').onclick = () => { if (rec){ cancelRecording(); return; } stopToEdit(); };
+document.querySelector('.player .track').addEventListener('click', e => {
+  if (!anim || rec) return;
+  const r = document.querySelector('.player .bar').getBoundingClientRect();
+  const f = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+  play({at:f * anim.tl.end, paused:anim.paused && !anim.done});
+});
 
 /* ---------- Medya oynatma ---------- */
 let mediaCancel = null;
@@ -1682,7 +1775,12 @@ $('presentBtn').onclick = () => present(!presenting());
 $('exitPresent').onclick = () => { if (rec) cancelRecording(); present(false); };
 $('ratio').onchange = () => { if (presenting()) present(true); };
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape'){ if (rec) cancelRecording(); else if (presenting()) present(false); $('settings').open = false; }
+  if (e.key === 'Escape'){
+    if (rec) cancelRecording();
+    else if (presenting()) present(false);
+    else if (anim && !drag && !document.querySelector('.dlg-wrap:not([hidden])')) stopToEdit();
+    $('settings').open = false;
+  }
   if (e.key === ' ' && presenting() && !rec){ e.preventDefault(); $('playBtn').click(); }
 });
 
