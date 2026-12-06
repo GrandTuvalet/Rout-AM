@@ -281,6 +281,9 @@ body.tracking .toast{bottom:calc(var(--player-b) + 150px)}
 .dlg-a .btn-p{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 .dlg-a .btn-d{color:#d93036;margin-right:auto}
 .dlg-a .btn-l{margin-right:auto;color:var(--ink-2)}
+.livecv{position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none;display:none}
+body.cv-play .livecv{display:block}
+body.cv-play #map .leaflet-tile-pane,body.cv-play #map .leaflet-overlay-pane,body.cv-play #map .leaflet-marker-pane,body.cv-play #map .leaflet-tooltip-pane,body.cv-play #map .leaflet-shadow-pane{visibility:hidden}
 .dlg-seg label span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
 .dlg-seg .vx-sub{font:500 12px var(--body);color:var(--ink-3)}
 .vx-bar{height:6px;border-radius:3px;background:var(--fill-2);overflow:hidden;margin:4px 0 10px}
@@ -1526,6 +1529,7 @@ const fxIcon = (cls, color) => L.divIcon({className:'', iconSize:[0,0], html:`<d
 function fx(cls, pos, color, life){
   if (RM() || !anim) return;
   const mk = L.marker(pos, {icon:fxIcon(cls, color), interactive:false, keyboard:false, zIndexOffset:-200}).addTo(animLayer);
+  if (anim.fxl) anim.fxl.push({kind:cls, p:pos, color:String(color).startsWith('var') ? (LV.TH ? LV.TH.ink : '#14161a') : color, born:performance.now(), life:cls === 'pulse' ? 1200 : 1700});
   setTimeout(() => animLayer.removeLayer(mk), life);
 }
 function caption(k, v, s, color){
@@ -1574,19 +1578,21 @@ function play(opts = {}){
     s.trail = L.polyline([], {color:mcol(m), weight:walk ? 2 : (m.air ? 3 : 5), opacity:walk ? .28 : 1, dashArray:walk ? null : dashFor(m), lineCap:'round', lineJoin:'round', interactive:false}).addTo(animLayer); });
   const mover = L.marker([S.stops[vf].lat, S.stops[vf].lng], {icon:moverIcon(tl.segs[0].mode), interactive:false, keyboard:false, zIndexOffset:3000}).addTo(animLayer);
   anim = {tl, mover, start:performance.now(), elapsed:0, paused:false, holding:false, curMode:tl.segs[0].mode, lastSeg:-1, capSeg:-1,
-          revealed:new Set(), shown:new Set(), prevLP:null, mirror:false, heading:0, foot:null, lastFx:0, cam:null, lastNow:null, settle:null};
+          revealed:new Set(), shown:new Set(), prevLP:null, mirror:false, heading:0, foot:null, lastFx:0, cam:null, lastNow:null, settle:null,
+          dots:[], fxl:[], bubs:[], idle:true, frac:0, mvPop:-1e9};
   /* İleri/geri sarma: belirtilen ana atla, geçilen durakların medyasını baloncuk olarak göster */
   const at = Math.max(0, Math.min(opts.at || 0, tl.end - 1));
   if (at > 0){
     anim.start = performance.now() - at;
     const passed = tl.segs.filter(s => s.t0 < at).map(s => s.i);
     if (at >= tl.segs[tl.segs.length - 1].t1) passed.push(tl.vl);
-    passed.forEach(i => { anim.shown.add(i); if (mediaOn && !S.stops[i].hidden && S.stops[i].media.length) addBubble(animLayer, i, 'quiet', false); });
+    passed.forEach(i => { anim.shown.add(i); if (mediaOn && !S.stops[i].hidden && S.stops[i].media.length){ addBubble(animLayer, i, 'quiet', false); liveBub(i, -1e9); } });
   }
   if (opts.paused) anim.pauseAfterFirst = true;
   if (!follows()) fitTo(L.latLngBounds(tl.segs.flatMap(s => s.g)), {animate:false});
   document.body.classList.add('playing', 'anim-on');
   $('playBtn').innerHTML = PAUSE; $('playBtn').setAttribute('aria-label', 'Duraklat');
+  liveStart();
   requestAnimationFrame(tick);
   return true;
 }
@@ -1599,12 +1605,12 @@ function revealStop(i){
   fx('pulse', [s.lat, s.lng], 'var(--ink)', 1300);
 }
 function hold(stopIdx){
-  const a = anim; a.holding = true; a.shown.add(stopIdx);
+  const a = anim; a.holding = true; a.shown.add(stopIdx); a.idle = true;
   const el = moverEl(); if (el) el.classList.add('idle');
   const hs = performance.now(), st = S.stops[stopIdx];
   playMedia(stopIdx, {collapseTo:[st.lat, st.lng]}).then(done => {
     if (anim !== a) return;
-    if (done) addBubble(animLayer, stopIdx, '', false);
+    if (done){ addBubble(animLayer, stopIdx, '', false); liveBub(stopIdx, performance.now()); }
     a.start += performance.now() - hs; a.holding = false; a.lastNow = null;
     if (!a.paused) requestAnimationFrame(tick);
   });
@@ -1652,6 +1658,7 @@ function footprints(s, d){
     const P = map.latLngToLayerPoint(r.p);
     const off = 2.6 * a.foot.side;
     const q = L.point(P.x - (B.y - A.y) / len * off, P.y + (B.x - A.x) / len * off);
+    if (a.dots) a.dots.push(map.project(map.layerPointToLatLng(q), 0));
     L.circleMarker(map.layerPointToLatLng(q), {renderer:footRenderer, radius:1.7, stroke:false, fillColor:color, fillOpacity:.9, interactive:false}).addTo(animLayer);
     a.foot.next += spacing; a.foot.side *= -1;
   }
@@ -1661,7 +1668,7 @@ function tick(now){
   const dt = a.lastNow == null ? 16 : Math.min(60, Math.max(0, now - a.lastNow)); a.lastNow = now;
   if (a.settle){
     a.start += now - a.settle.last; a.settle.last = now;
-    camStep(dt, a.settle.pos, a.settle.z);
+    camStep(dt, a.settle.pos, a.settle.z); liveDraw();
     if (camSettled(a.settle.pos, a.settle.z) || now - a.settle.since > 1300){ const i = a.settle.i; a.settle = null; hold(i); return; }
     requestAnimationFrame(tick); return;
   }
@@ -1671,7 +1678,7 @@ function tick(now){
   const nums = a.nums || (a.nums = visNums());
   for (const s of a.tl.segs){
     if (t < s.t0) break;
-    if (t >= s.t1){ s.trail.setLatLngs(s.g); revealStop(s.i); continue; }
+    if (t >= s.t1){ s.trail.setLatLngs(s.g); s.full = true; revealStop(s.i); continue; }
     revealStop(s.i);
     const m = MODES[s.mode];
     if (a.lastSeg !== s.i){
@@ -1686,7 +1693,7 @@ function tick(now){
     }
     if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; camPos = pos; camZ = s.arrZ; }
     else {
-      if (a.curMode !== s.mode){ a.curMode = s.mode; a.mover.setIcon(moverIcon(s.mode)); a.mvEl = null; a.mirror = false; a.heading = 0; }
+      if (a.curMode !== s.mode){ a.curMode = s.mode; a.mover.setIcon(moverIcon(s.mode)); a.mvEl = null; a.mirror = false; a.heading = 0; a.mvPop = now; }
       if (a.capSeg !== s.i){
         a.capSeg = s.i;
         const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
@@ -1695,8 +1702,8 @@ function tick(now){
       }
       const raw = (t - s.pauseEnd) / (s.t1 - s.pauseEnd), frac = ease(raw), d = s.len * frac;
       const r = pointAtDist(s, d);
-      s.trail.setLatLngs([...s.g.slice(0, r.k), r.p]);
-      pos = r.p;
+      s.trail.setLatLngs([...s.g.slice(0, r.k), r.p]); s.pk = r.k; s.pp = r.p;
+      pos = r.p; a.frac = frac;
       orient(pos, s, frac);
       if (m.icon === 'walk') footprints(s, d);
       if (m.water && now - a.lastFx > (m.icon === 'gondola' ? 420 : 260)){ a.lastFx = now; fx('ripple', pos, mcol(m), 1700); }
@@ -1720,8 +1727,10 @@ function tick(now){
     }
   }
   const el = moverEl(); if (el) el.classList.toggle('idle', waiting);
+  a.idle = waiting;
   if (pos) a.mover.setLatLng(pos);
   if (camPos && follows()) camStep(dt, camPos, camZ);
+  liveDraw();
   if (a.pauseAfterFirst){
     a.pauseAfterFirst = false; a.paused = true; a.elapsed = t;
     if (el) el.classList.add('idle');
@@ -1729,6 +1738,7 @@ function tick(now){
     return;
   }
   if (t >= a.tl.end){
+    map.once('moveend', () => { if (anim === a) liveStop(); });
     map.flyToBounds(L.latLngBounds(a.tl.segs.flatMap(s => s.g)), {...fitPad(), duration:1.4, maxZoom:16});
     finish(); return;
   }
@@ -1741,7 +1751,7 @@ function finish(){
   if (rec) setTimeout(endRecording, 2000);
 }
 function stopAnim(silent){
-  cancelMedia();
+  cancelMedia(); liveStop();
   animLayer.clearLayers(); anim = null; $('caption').hidden = true; $('progBar').style.width = '0'; $('trackLbl').textContent = 'Oynatmaya hazır';
   document.body.classList.remove('playing', 'anim-on'); $('playBtn').innerHTML = PLAY; $('playBtn').setAttribute('aria-label', 'Animasyonu oynat');
   map.options.zoomSnap = 0.25;
@@ -2360,12 +2370,13 @@ function vxFoot(X, s, d){
 function vxTileList(X){
   const src = X.src, cam = X.cam, tz = Math.max(0, Math.min(src.max, Math.round(cam.z + Math.max(0, Math.log2(X.k) - 1))));
   const ts = 256 * 2 ** (cam.z - tz), cx = cam.p.x * 2 ** tz, cy = cam.p.y * 2 ** tz;
-  const x0 = Math.floor((cx - X.Wl / 2 * 256 / ts) / 256), x1 = Math.floor((cx + X.Wl / 2 * 256 / ts) / 256);
-  const y0 = Math.floor((cy - X.Hl / 2 * 256 / ts) / 256), y1 = Math.floor((cy + X.Hl / 2 * 256 / ts) / 256);
+  const sx = X.cx, sy = X.cy;
+  const x0 = Math.floor((cx - sx * 256 / ts) / 256), x1 = Math.floor((cx + (X.Wl - sx) * 256 / ts) / 256);
+  const y0 = Math.floor((cy - sy * 256 / ts) / 256), y1 = Math.floor((cy + (X.Hl - sy) * 256 / ts) / 256);
   const out = [];
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){
     const e = X.tiles.get(tz, x, y);
-    if (e) out.push({e, x, y, z:tz, dx:(x * 256 - cx) / 256 * ts + X.Wl / 2, dy:(y * 256 - cy) / 256 * ts + X.Hl / 2, ts});
+    if (e) out.push({e, x, y, z:tz, dx:(x * 256 - cx) / 256 * ts + sx, dy:(y * 256 - cy) / 256 * ts + sy, ts});
   }
   return out;
 }
@@ -2389,7 +2400,7 @@ function vxDrawTiles(c, X, list){
   if (miss.length){ c.fillStyle = X.TH.bg; miss.forEach(t => c.fillRect(t.dx, t.dy, t.ts + ov, t.ts + ov)); }
 }
 function vxPoly(c, X, P){
-  const f = 2 ** X.cam.z, ox = X.cam.p.x, oy = X.cam.p.y, hw = X.Wl / 2, hh = X.Hl / 2;
+  const f = 2 ** X.cam.z, ox = X.cam.p.x, oy = X.cam.p.y, hw = X.cx, hh = X.cy;
   c.beginPath();
   for (let i = 0; i < P.length; i++){ const x = (P[i].x - ox) * f + hw, y = (P[i].y - oy) * f + hh; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
 }
@@ -2511,6 +2522,16 @@ async function vxDraw(X){
   const list = vxTileList(X), pend = list.filter(t => !t.e.done).map(t => t.e.p);
   if (pend.length) await Promise.race([Promise.all(pend), wait(16000)]);
   if (X.frame === 0 && !X.tiles.stats().oks) throw new Error('tiles');
+  vxDrawMap(c, X, list);
+  vxCaption(c, X);
+  vxTitle(c, X);
+  if (X.media && X.media.items.length) await vxDrawMedia(c, X);
+  if (X.wm) vxMark(c, X);
+  vxAttr(c, X);
+}
+const vxScr = X => ll => { const P = map.project(L.latLng(ll), 0), f = 2 ** X.cam.z; return {x:(P.x - X.cam.p.x) * f + X.cx, y:(P.y - X.cam.p.y) * f + X.cy}; };
+/* Harita katmanları: dışa aktarma ve ekrandaki oynatma aynı çizimi kullanır */
+function vxDrawMap(c, X, list){
   vxDrawTiles(c, X, list);
   const TH = X.TH, tl = X.tl;
   /* Soluk tam rota, soluk pinler */
@@ -2526,7 +2547,7 @@ async function vxDraw(X){
   });
   if (X.dots.length){
     const f = 2 ** X.cam.z, col = mcol(MODES.walk); c.fillStyle = col; c.globalAlpha = .9; c.beginPath();
-    for (const d of X.dots){ const x = (d.x - X.cam.p.x) * f + X.Wl / 2, y = (d.y - X.cam.p.y) * f + X.Hl / 2; if (x > -5 && y > -5 && x < X.Wl + 5 && y < X.Hl + 5){ c.moveTo(x + 1.7, y); c.arc(x, y, 1.7, 0, Math.PI * 2); } }
+    for (const d of X.dots){ const x = (d.x - X.cam.p.x) * f + X.cx, y = (d.y - X.cam.p.y) * f + X.cy; if (x > -5 && y > -5 && x < X.Wl + 5 && y < X.Hl + 5){ c.moveTo(x + 1.7, y); c.arc(x, y, 1.7, 0, Math.PI * 2); } }
     c.fill(); c.globalAlpha = 1;
   }
   vxFx(c, X);
@@ -2535,12 +2556,76 @@ async function vxDraw(X){
   X.bubbles.forEach(b => vxBubble(c, X, b));
   vxMover(c, X);
   shownPins.forEach(i => { const p = X.scr([S.stops[i].lat, S.stops[i].lng]); vxLabel(c, p.x, p.y, S.stops[i].name, TH); });
-  vxCaption(c, X);
-  vxTitle(c, X);
-  if (X.media && X.media.items.length) await vxDrawMedia(c, X);
-  if (X.wm) vxMark(c, X);
-  vxAttr(c, X);
 }
+/* ---------- Ekrandaki oynatma için canvas ----------
+   Leaflet her öğeyi tam piksele yuvarlıyor; yakınlık sürekli değişince harita, çizgiler ve pinler ayrı ayrı titriyordu.
+   Oynatma sırasında görünen harita katmanları, dışa aktarmayla aynı çizimle tek bir canvas'a alt piksel hassasiyetinde çizilir.
+   Leaflet arka planda aynen çalışmaya devam eder (konumlar, medya, sarma); sadece katmanları gizlenir. */
+const LV = {on:false, cv:null, ctx:null, tiles:null, icons:null, disabled:false, raf:0};
+function liveStart(){
+  const a = anim; if (!a || LV.disabled) return;
+  try {
+    if (!LV.cv){ LV.cv = document.createElement('canvas'); LV.cv.className = 'livecv'; LV.cv.setAttribute('aria-hidden', 'true'); map.getContainer().appendChild(LV.cv); }
+    if (!LV.ctx) LV.ctx = LV.cv.getContext('2d');
+  } catch(e){ LV.ctx = null; }
+  if (!LV.ctx) return;
+  const TH = vxTheme(), src = TILE_SOURCES[tileIdx];
+  if (!LV.tiles || LV.src !== src || LV.dark !== TH.dark){ LV.tiles = vxTiles(src, TH.dark, isMobile() ? 120 : 220); LV.src = src; LV.dark = TH.dark; LV.icons = null; }
+  LV.TH = TH;
+  a.tl.segs.forEach(s => { if (!s.P) s.P = s.g.map(p => map.project(L.latLng(p), 0)); });
+  const k = Math.min(2, window.devicePixelRatio || 1);
+  if (!LV.icons || LV.iconK !== k || LV.iconTH !== TH.ink){ LV.iconK = k; LV.iconTH = TH.ink; vxIcons(TH, k).then(ic => { LV.icons = ic; liveDirty(); }); }
+  LV.on = true; LV.since = performance.now();
+  document.body.classList.add('cv-play');
+  liveDraw();
+}
+function liveStop(){
+  if (!LV.on) return;
+  LV.on = false; document.body.classList.remove('cv-play');
+  if (LV.raf){ cancelAnimationFrame(LV.raf); LV.raf = 0; }
+}
+function liveDirty(){ if (LV.on && !LV.raf) LV.raf = requestAnimationFrame(() => { LV.raf = 0; liveDraw(); }); }
+function liveBub(i, born){
+  const a = anim; if (!a || !a.bubs) return;
+  const st = S.stops[i], m = st.media[0]; if (!m) return;
+  const b = {i, born, n:st.media.length, video:m.type === 'video', thumb:null}; a.bubs.push(b);
+  mediaURL(m.id).then(u => {
+    if (!u) return;
+    if (m.type === 'video'){
+      const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onloadeddata = () => { try { v.currentTime = Math.min(.5, (v.duration || 1) / 2); } catch(e){} };
+      v.onseeked = () => { b.thumb = vxThumb({el:v, w:v.videoWidth || 16, h:v.videoHeight || 9}, 2); liveDirty(); };
+      v.src = u;
+    } else {
+      const im = new Image(); im.onload = () => { b.thumb = vxThumb({el:im, w:im.naturalWidth || 1, h:im.naturalHeight || 1}, 2); liveDirty(); }; im.src = u;
+    }
+  });
+}
+function liveDraw(){
+  const a = anim; if (!LV.on || !a || !LV.ctx) return;
+  const el = map.getContainer(), Wl = el.clientWidth, Hl = el.clientHeight; if (!Wl || !Hl) return;
+  const k = Math.min(2, window.devicePixelRatio || 1), W = Math.round(Wl * k), H = Math.round(Hl * k);
+  if (LV.cv.width !== W || LV.cv.height !== H){ LV.cv.width = W; LV.cv.height = H; }
+  const now = performance.now();
+  const st = LV.tiles.stats();
+  if (!st.oks && st.fails > 3 && now - LV.since > 2500){ LV.disabled = true; liveStop(); return; }   /* karolar CORS ile gelmiyorsa Leaflet'e dön */
+  const segs = a.tl.segs, prog = {};
+  segs.forEach(s => { if (s.full) prog[s.k] = {full:true}; else if (s.pk != null) prog[s.k] = {k:s.pk, p:s.pp}; });
+  const ll = a.mover.getLatLng();
+  const X = {W, H, k, Wl, Hl, cx:Wl / 2, cy:Hl / 2, ctx:LV.ctx, canvas:LV.cv, TH:LV.TH, src:LV.src, tiles:LV.tiles, icons:LV.icons || {}, tl:a.tl,
+    nums:a.nums || visNums(), vt:now, cam:{z:map.getZoom(), p:map.project(map.getCenter(), 0)}, prog, dots:a.dots, fx:a.fxl, revealed:a.revealed,
+    bubbles:a.bubs, pos:[ll.lat, ll.lng], idle:a.idle || a.paused || a.holding || a.done, frac:a.frac, curMode:a.curMode, mvPop:a.mvPop, heading:a.heading, mirror:a.mirror};
+  X.scr = vxScr(X);
+  const c = LV.ctx; c.setTransform(k, 0, 0, k, 0, 0); c.__k = k;
+  const list = vxTileList(X);
+  list.forEach(t => { if (!t.e.done && !t.e.hooked){ t.e.hooked = true; t.e.p.then(liveDirty); } });
+  try { vxDrawMap(c, X, list); } catch(e){}
+  a.fxl = X.fx;
+  if (a.fxl.length || now - a.mvPop < 600 || a.bubs.some(b => now - b.born < 700)) if (a.paused || a.holding || a.done) liveDirty();
+}
+map.on('move', () => { if (LV.on && anim && (anim.done || anim.paused || anim.holding)) liveDirty(); });
+map.on('resize', () => { if (LV.on) liveDirty(); });
+
 /* Arkadaki haritayı bulanıklaştır + karart (medya perdesi) */
 function vxScrim(c, X, a){
   if (a <= 0) return;
@@ -2677,7 +2762,8 @@ async function exportVideo(o = {}){
     X = {W, H, k, Wl, Hl, fps, canvas, ctx, TH, src, tl, icons, tiles:vxTiles(src, TH.dark, isMobile() ? 150 : 260), wm:!!VX_Q[q].wm, follow:follows(),
       phase:'move', t:0, vt:0, frame:0, cam:null, lastSeg:-1, capSeg:-1, revealed:new Set(), shown:new Set(), prog:{}, dots:[], fx:[], bubbles:[],
       curMode:tl.segs[0].mode, mvPop:-1000, heading:0, mirror:false, prevP:null, lastFx:-1000, foot:null, cap:null, pos:[S.stops[vf].lat, S.stops[vf].lng], idle:true, nums:visNums()};
-    X.scr = ll => { const P = map.project(L.latLng(ll), 0), f = 2 ** X.cam.z; return {x:(P.x - X.cam.p.x) * f + Wl / 2, y:(P.y - X.cam.p.y) * f + Hl / 2}; };
+    X.cx = Wl / 2; X.cy = Hl / 2;
+    X.scr = vxScr(X);
     if (!X.follow){ const b = L.latLngBounds(tl.segs.flatMap(s => s.g)); X.cam = {z:Math.min(17, vxFitZoom(b, Wl, Hl)), p:map.project(b.getCenter(), 0)}; }
     else X.cam = {z:tl.segs[0].arrZ, p:map.project(L.latLng(tl.segs[0].g[0]), 0)};
     const dt = 1000 / fps, est = Math.max(1000, vxEstimate()), t0 = performance.now();
