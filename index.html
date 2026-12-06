@@ -249,6 +249,7 @@ body.dragging-list{-webkit-user-select:none;user-select:none}
 .trackchip[aria-pressed="true"] .rdot{animation:rpulse 1.4s ease-in-out infinite}
 @keyframes rpulse{50%{opacity:.25}}
 body.tracking .player{display:none}
+body.tracking .toast{bottom:calc(var(--player-b) + 150px)}
 .rechud{position:absolute;left:calc(var(--vis-left) + (100% - var(--vis-left)) / 2);bottom:var(--player-b);transform:translateX(-50%);z-index:965;border-radius:22px;padding:12px 12px 10px 16px;width:min(520px,calc(100% - var(--vis-left) - 24px));display:grid;gap:8px}
 .rh-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;font:600 12px var(--body);color:var(--ink-2)}
 .rh-top>b{font:700 22px/1 var(--mono);color:var(--ink);letter-spacing:-.02em}
@@ -2128,7 +2129,7 @@ async function nameStops(trip, list){
 }
 
 /* Genel iletişim kutusu */
-function askDialog({title, body = '', buttons}){
+function askDialog({title, body = '', buttons, onOpen}){
   return new Promise(res => {
     const w = $('dlg'); w.hidden = false;
     w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${title}</h3><div class="dlg-b">${body}</div><div class="dlg-a">${buttons.map((b, k) => `<button class="${b.primary ? 'btn-p' : b.danger ? 'btn-d' : 'btn-s'}" data-k="${k}">${b.label}</button>`).join('')}</div></div>`;
@@ -2140,6 +2141,7 @@ function askDialog({title, body = '', buttons}){
       if (b){ const form = {}; w.querySelectorAll('[name]').forEach(x => { if (x.type === 'radio'){ if (x.checked) form[x.name] = x.value; } else form[x.name] = x.type === 'checkbox' ? x.checked : x.value; }); done({k:buttons[+b.dataset.k].value, form}); }
       else if (e.target === w) done(null);
     };
+    if (onOpen) onOpen(w);
     const f = w.querySelector('.btn-p'); if (f) setTimeout(() => f.focus(), 30);
   });
 }
@@ -2171,7 +2173,8 @@ function recHud(){
   $('rhN').textContent = stays.length + REC.marks.length;
   const dw = recDwell(), need = REC.rule.min * 60000;
   const el = $('rhStay');
-  if (dw > 60000 && P.length > 2){ el.hidden = false; el.textContent = dw >= need ? `Burada ${fmtMin(dw / 60000)} · durak sayıldı` : `Burada ${fmtMin(dw / 60000)} · ${fmtMin((need - dw) / 60000)} sonra durak`; }
+  const lastStay = stays[stays.length - 1], counted = !!(lastStay && lastStay.i1 >= P.length - 3);
+  if ((dw > 60000 || counted) && P.length > 2){ el.hidden = false; el.textContent = counted ? `Burada ${fmtMin(dw / 60000)} · durak sayıldı` : `Burada ${fmtMin(dw / 60000)} · ${fmtMin((need - dw) / 60000)} sonra durak`; }
   else el.hidden = true;
   $('rhAcc').textContent = REC.weak ? 'GPS zayıf' : REC.acc ? `±${Math.round(REC.acc)} m` : 'konum bekleniyor';
   $('recHud').classList.toggle('weak', !!REC.weak);
@@ -2205,8 +2208,10 @@ function onFix(pos){
     if (dt <= 0) return;
     if (d / dt > 90 && dt < 120) { recHud(); return; }   /* ani sıçrama: GPS hatası */
     if (d < 4 && dt < 20) { recHud(); return; }           /* yerinde: seyrelt */
-    REC.dist += d;
   }
+  /* Mesafe: GPS titremesini saymamak için en az 15 m ilerleyince eklenir */
+  if (!REC.anchor) REC.anchor = p;
+  else { const da = hav(REC.anchor, p); if (da > 15){ REC.dist += da; REC.anchor = p; } }
   P.push(p);
   if (P.length - recStaysT > 4 || !REC.stays){ REC.stays = detectStays(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000}); recStaysT = P.length; }
   recDraw(); recHud(); recPersist();
@@ -2250,7 +2255,8 @@ async function startTracking(){
 }
 async function resumeTracking(saved){
   const pts = await IDB.get('track:' + saved.id).catch(() => null) || [];
-  REC = {id:saved.id, start:saved.start, pts, marks:saved.marks || [], dist:pathLen(pts), rule:saved.rule || {...recRule}, target:saved.target || 'new', tripId:saved.tripId, stays:null};
+  let dist = 0, an = null; pts.forEach(p => { if (!an) an = p; else { const da = hav(an, p); if (da > 15){ dist += da; an = p; } } });
+  REC = {id:saved.id, start:saved.start, pts, marks:saved.marks || [], dist, anchor:an, rule:saved.rule || {...recRule}, target:saved.target || 'new', tripId:saved.tripId, stays:null};
   REC.stays = detectStays(pts, {diam:REC.rule.diam, minMs:REC.rule.min * 60000});
 }
 async function finishTracking(){
@@ -2263,7 +2269,11 @@ async function finishTracking(){
   }
   const preview = buildFromTrack(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000, marks:REC.marks});
   const r = await askDialog({title:'Kaydı bitir',
-    body:`<p><b>${fmtKm(REC.dist)} km</b> · ${fmtClock(P[P.length - 1][2] - P[0][2])} · <b>${preview.stops.length} durak</b> bulundu.</p>${ruleFields()}<p class="hint">Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.</p>`,
+    onOpen:w => w.querySelectorAll('select').forEach(x => x.onchange = () => {
+      const f = w.querySelector('[name=diam]'), g = w.querySelector('[name=min]');
+      w.querySelector('#dlgN').textContent = buildFromTrack(P, {diam:+f.value, minMs:+g.value * 60000, marks:REC.marks}).stops.length;
+    }),
+    body:`<p><b>${fmtKm(REC.dist)} km</b> · ${fmtClock(P[P.length - 1][2] - P[0][2])} · <b><span id="dlgN">${preview.stops.length}</span> durak</b> bulundu.</p>${ruleFields()}<p class="hint">Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.</p>`,
     buttons:[{label:'Sil', value:'drop', danger:true}, {label:'Kayda devam', value:'go'}, {label:'Rotaya dönüştür', value:'make', primary:true}]});
   if (!r || r.k === 'go') return;
   if (r.k === 'drop'){
