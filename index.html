@@ -280,6 +280,11 @@ body.tracking .toast{bottom:calc(var(--player-b) + 150px)}
 .dlg-a button{height:40px;border-radius:999px;padding:0 16px;font:700 13.5px var(--body);cursor:pointer;border:1px solid var(--hair);background:transparent;color:var(--ink)}
 .dlg-a .btn-p{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 .dlg-a .btn-d{color:#d93036;margin-right:auto}
+.dlg-a .btn-l{margin-right:auto;color:var(--ink-2)}
+.dlg-seg label span{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.dlg-seg .vx-sub{font:500 12px var(--body);color:var(--ink-3)}
+.vx-bar{height:6px;border-radius:3px;background:var(--fill-2);overflow:hidden;margin:4px 0 10px}
+.vx-bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:3px;transition:width .2s}
 .st-time{font:600 10.5px var(--mono);color:var(--ink-3);flex:none;margin-left:auto;padding-left:6px}
 .seg .meta .gs{color:var(--ink-3)}
 
@@ -552,7 +557,7 @@ body.recording .recdot{display:block}
         </div>
       </details>
       <button class="pl idle-only" id="presentBtn" title="Sunum modu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/></svg><span class="t">Sunum</span></button>
-      <button class="pl rec idle-only" id="recBtn" title="Videoyu kaydet"><span class="dotrec"></span><span class="t">Kaydet</span></button>
+      <button class="pl rec idle-only" id="recBtn" title="Videoyu dışa aktar"><span class="dotrec"></span><span class="t">Kaydet</span></button>
     </div>
     <div class="rechud glass" id="recHud" hidden>
       <div class="rh-top"><span class="rh-live"><i></i>Kayıt</span><b id="rhT">00:00</b><span class="rh-st"><b id="rhKm">0.00</b> km</span><span class="rh-st"><b id="rhN">0</b> durak</span><span class="rh-acc" id="rhAcc">konum bekleniyor</span></div>
@@ -1476,7 +1481,7 @@ function syncMediaBtn(){ $('mediaBtn').setAttribute('aria-pressed', mediaOn); $(
 syncMediaBtn();
 $('mediaBtn').onclick = () => { mediaOn = !mediaOn; syncMediaBtn(); try { localStorage.setItem('rotam-media', mediaOn ? 'on' : 'off'); } catch(e){} if (!anim){ drawPins(); drawBubbles(); } toast(mediaOn ? 'Duraklarda medya ve baloncuklar gösterilecek' : 'Medya kapalı, sadece rota oynar'); };
 
-function buildTimeline(){
+function buildTimeline(bz){
   const [vf, vl] = visRange();
   const segs = [];
   const pad = camPad();
@@ -1485,7 +1490,7 @@ function buildTimeline(){
     const cum = [0]; for (let k = 1; k < g.length; k++) cum.push(cum[k-1] + hav(g[k-1], g[k]));
     const len = cum[cum.length-1];
     const b = L.latLngBounds(g);
-    let z = map.getBoundsZoom(b, false, pad);
+    let z = bz ? bz(b) : map.getBoundsZoom(b, false, pad);
     if (!isFinite(z)) z = 15;
     const cap = MODES[s.mode].icon === 'walk' ? 17 : 16.5;
     segs.push({g, cum, len, mode:s.mode, i, k:segs.length, vis:!S.stops[i].hidden, camZ:Math.max(2, Math.min(cap, z)), center:b.getCenter()});
@@ -1937,6 +1942,7 @@ $('exitPresent').onclick = () => { if (rec) cancelRecording(); present(false); }
 $('ratio').onchange = () => { if (presenting()) present(true); };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape'){
+    if (vxJob){ e.preventDefault(); vxJob.cancelled = true; return; }
     if (rec) cancelRecording();
     else if (presenting()) present(false);
     else if (anim && !drag && !document.querySelector('.dlg-wrap:not([hidden])')) stopToEdit();
@@ -1989,7 +1995,845 @@ async function startRecording(){
 }
 function endRecording(){ if (rec && rec.mr.state !== 'inactive') rec.mr.stop(); }
 function cancelRecording(){ if (!rec) return; rec.cancelled = true; endRecording(); stopAnim(true); toast('Kayıt iptal edildi'); }
-$('recBtn').onclick = () => rec ? cancelRecording() : startRecording();
+/* ---------- Doğrudan video dışa aktarma ----------
+   Animasyon ekrandan bağımsız, görünmez bir canvas'a kare kare çizilir. Zaman çizelgesi (buildTimeline), kamera ve
+   medya akışı ekrandakiyle aynı kurallarla çalışır ama saat sanaldır: her kare tam 1/fps ilerler, kare kaybı olmaz.
+   Kodlama: WebCodecs (MP4/H.264, olmazsa WebM/VP9) gerçek zamandan hızlı; yoksa canvas.captureStream + MediaRecorder. */
+const VX_Q = {
+  '720': {s:720, wm:true, br:[5e6, 7.5e6], ad:'720p', sub:'Ücretsiz · "Rotam" filigranlı', tag:'720p'},
+  '1080': {s:1080, br:[10e6, 15e6], ad:'1080p', sub:'Full HD · filigransız', tag:'1080p'},
+  '2160': {s:2160, br:[32e6, 45e6], ad:'4K', sub:'En yüksek kalite · büyük dosya', tag:'4k'}
+};
+const VX_R = {r916:{wh:[9, 16], ad:'9:16 Reels'}, r45:{wh:[4, 5], ad:'4:5 Gönderi'}, r169:{wh:[16, 9], ad:'16:9 YouTube'}};
+const VX_BASE = 540;   /* mantıksal kısa kenar: yazı, pin ve çizgiler bu ölçüde tasarlanır, kaliteye göre büyütülür */
+const VX_PAD = 100;    /* sunum modundaki kenar boşluğu (50 + 50) */
+function vxSize(q, r){
+  const [a, b] = VX_R[r].wh, s = VX_Q[q].s;
+  return a < b ? [s, Math.round(s * b / a / 2) * 2] : [Math.round(s * a / b / 2) * 2, s];
+}
+const VX_LIBS = {
+  mp4:{g:'Mp4Muxer', urls:['https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js', 'https://unpkg.com/mp4-muxer@5.2.2/build/mp4-muxer.js']},
+  webm:{g:'WebMMuxer', urls:['https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.js', 'https://unpkg.com/webm-muxer@5.1.4/build/webm-muxer.js']}
+};
+function vxLib(kind){
+  const lib = VX_LIBS[kind];
+  if (window[lib.g]) return Promise.resolve(window[lib.g]);
+  return lib.urls.reduce((p, u) => p.catch(() => new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = u; sc.async = true;
+    sc.onload = () => window[lib.g] ? res(window[lib.g]) : rej(new Error('lib'));
+    sc.onerror = () => { sc.remove(); rej(new Error('lib')); };
+    document.head.appendChild(sc);
+  })), Promise.reject(new Error('lib')));
+}
+/* CSS cubic-bezier karşılığı: ekrandaki animasyonların aynı eğrileri */
+function bez(x1, y1, x2, y2){
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t;
+  return x => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let lo = 0, hi = 1, t = x;
+    for (let i = 0; i < 24; i++){ const v = X(t); if (Math.abs(v - x) < 1e-5) break; if (v < x) lo = t; else hi = t; t = (lo + hi) / 2; }
+    return Y(t);
+  };
+}
+const E_POP = bez(.2, .9, .25, 1.14), E_IO = bez(.65, 0, .35, 1), E_DECK = bez(.2, .8, .2, 1), E_COL = bez(.65, 0, .25, 1),
+  E_OUT = bez(0, 0, .58, 1), E_MV = bez(.2, 1.5, .4, 1), E_BUB = bez(.2, 1.4, .4, 1), E_CSS = bez(.25, .1, .25, 1);
+const clamp01 = v => Math.max(0, Math.min(1, v));
+function seeded(str){ let h = 2166136261; for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const VXF = {D:'"Archivo", "Helvetica Neue", Arial, sans-serif', M:'"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace'};
+function vxFont(c, w, px, fam, st){ c.font = `${w} ${st || ''} ${px}px ${fam}`.replace(/\s+/g, ' '); }
+const vxTW = (c, s) => { const m = c.measureText(s); return (m && m.width) || String(s).length * 7; };
+function vxLS(c, px){ if ('letterSpacing' in c) c.letterSpacing = px + 'px'; }
+function vxWrap(c, text, maxW, maxLines){
+  const words = String(text || '').split(/\s+/).filter(Boolean), lines = [];
+  let cur = '';
+  for (const w of words){ const t = cur ? cur + ' ' + w : w; if (cur && vxTW(c, t) > maxW){ lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines){ const keep = lines.slice(0, maxLines); let l = keep[maxLines - 1] + '…'; while (l.length > 2 && vxTW(c, l) > maxW) l = l.slice(0, -2) + '…'; keep[maxLines - 1] = l; return keep; }
+  return lines.map(l => { if (vxTW(c, l) <= maxW) return l; let s = l; while (s.length > 2 && vxTW(c, s + '…') > maxW) s = s.slice(0, -1); return s + '…'; });
+}
+function vxRR(c, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function vxShadow(c, blur, y, a){ c.shadowColor = `rgba(0,0,0,${a})`; c.shadowBlur = blur * c.__k; c.shadowOffsetX = 0; c.shadowOffsetY = y * c.__k; }
+const vxNoShadow = c => { c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; };
+function vxGlass(c, x, y, w, h, r, TH, sh = [60, 22, .16]){
+  c.save(); vxShadow(c, sh[0], sh[1], sh[2]); vxRR(c, x, y, w, h, r); c.fillStyle = TH.glass; c.fill(); c.restore();
+  vxRR(c, x + .5, y + .5, w - 1, h - 1, r); c.strokeStyle = TH.line; c.lineWidth = 1; c.stroke();
+}
+function vxTheme(){
+  const cs = getComputedStyle(document.documentElement), v = (n, d) => (cs.getPropertyValue(n) || '').trim() || d, dark = isDark();
+  return {dark, ink:v('--ink', dark ? '#f1f2f4' : '#14161a'), ink2:v('--ink-2', dark ? '#b4b8c0' : '#4b5059'), ink3:v('--ink-3', dark ? '#848993' : '#80858e'),
+    onInk:v('--on-ink', dark ? '#14161a' : '#ffffff'), glass:v('--glass-strong', dark ? 'rgba(30,32,38,.86)' : 'rgba(252,252,253,.84)'),
+    line:v('--glass-line', dark ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.72)'), halo:v('--halo', dark ? 'rgba(14,16,20,.85)' : 'rgba(255,255,255,.92)'), bg:v('--map-bg', dark ? '#15171b' : '#e9eaec')};
+}
+
+/* Harita karoları: CORS ile yüklenir (canvas kirlenmesin), "Sade" ve koyu tema filtreleri karo başına bir kez uygulanır */
+function vxLook(im, look){
+  if (!look) return im;
+  try {
+    const c = document.createElement('canvas'); c.width = im.naturalWidth || 256; c.height = im.naturalHeight || 256;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4){
+      if (look === 'satD'){ p[i] *= .8; p[i+1] *= .8; p[i+2] *= .8; continue; }
+      const L0 = .2126 * p[i] + .7152 * p[i+1] + .0722 * p[i+2];
+      p[i] = p[i+1] = p[i+2] = look === 'sade' ? ((L0 - 127.5) * .92 + 127.5) * 1.05 : ((255 - L0) * .78 - 127.5) * .92 + 127.5;
+    }
+    x.putImageData(d, 0, 0); return c;
+  } catch(e){ return im; }
+}
+function vxTiles(src, dark, cap){
+  const cache = new Map(); let fails = 0, oks = 0;
+  const look = src.id === 'sade' ? (dark ? 'sadeD' : 'sade') : (src.id === 'sat' && dark ? 'satD' : '');
+  const subs = src.sub || 'abc';
+  const url = (z, x, y) => src.url.replace('{s}', subs[(x + y) % subs.length]).replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  function get(z, x, y, peek){
+    const n = 2 ** z; if (y < 0 || y >= n) return null;
+    x = ((x % n) + n) % n;
+    const key = z + '/' + x + '/' + y;
+    let e = cache.get(key);
+    if (e){ cache.delete(key); cache.set(key, e); return e; }
+    if (peek) return null;
+    e = {img:null, done:false};
+    e.p = new Promise(res => {
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      const end = ok => { if (e.done) return; e.done = true; if (ok){ oks++; e.img = vxLook(im, look); } else fails++; res(); };
+      im.onload = () => end(true); im.onerror = () => end(false);
+      setTimeout(() => end(false), 15000);
+      im.src = url(z, x, y);
+    });
+    cache.set(key, e);
+    while (cache.size > cap) cache.delete(cache.keys().next().value);
+    return e;
+  }
+  return {get, stats:() => ({fails, oks}), clear:() => cache.clear()};
+}
+
+/* İkonlar: ulaşım ikonları SVG'den resme çevrilir (yürüyüşte iki bacak karesi) */
+function vxSvgImg(svg, color, px){
+  const s = svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" `).replace(/currentColor/g, color);
+  return new Promise(res => {
+    const im = new Image(); let fin = false; const end = v => { if (!fin){ fin = true; res(v); } };
+    im.onload = () => end(im); im.onerror = () => end(null); setTimeout(() => end(null), 4000);
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  });
+}
+async function vxIcons(TH, k){
+  const px = Math.ceil(36 * k * 1.5), out = {};
+  const jobs = Object.keys(ICONS).map(async key => {
+    if (key === 'walk'){
+      out.walkA = await vxSvgImg(ICONS.walk.replace(/<g class="legB">.*?<\/g>/, ''), TH.ink, px);
+      out.walkB = await vxSvgImg(ICONS.walk.replace(/<g class="legA">.*?<\/g>/, ''), TH.ink, px);
+    } else out[key] = await vxSvgImg(ICONS[key], TH.ink, px);
+  });
+  jobs.push(vxSvgImg(ICONS.plane, '#000', px).then(im => { out.planeShadow = im; }));
+  await Promise.all(jobs);
+  return out;
+}
+async function vxFonts(){
+  if (!document.fonts || !document.fonts.load) return;
+  try { await Promise.race([Promise.all(['900 30px Archivo', '850 23px Archivo', '700 12px Archivo', '600 11px Archivo', '400 12px Archivo', '600 11px "IBM Plex Mono"'].map(f => document.fonts.load(f))), wait(3000)]); } catch(e){}
+}
+
+/* Medya: durağa gelince yüklenir, bitince bırakılır (telefonda bellek için). Fotoğraflar çıktı boyutuna küçültülür. */
+async function vxLoadImage(blob, maxPx){
+  if (window.createImageBitmap){
+    try {
+      const full = await createImageBitmap(blob);
+      const w0 = full.width, h0 = full.height, s = Math.min(1, maxPx / Math.max(w0, h0));
+      if (s >= .999) return {el:full, w:w0, h:h0, close:() => full.close && full.close()};
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * s)); c.height = Math.max(1, Math.round(h0 * s));
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(full, 0, 0, c.width, c.height); if (full.close) full.close();
+      return {el:c, w:w0, h:h0, close:() => { c.width = c.height = 0; }};
+    } catch(e){}
+  }
+  const u = URL.createObjectURL(blob), im = new Image(); im.decoding = 'async';
+  await new Promise(r => { im.onload = r; im.onerror = r; setTimeout(r, 6000); im.src = u; });
+  return {el:im, w:im.naturalWidth || 1200, h:im.naturalHeight || 900, close:() => URL.revokeObjectURL(u)};
+}
+function vxSeek(v, sec){
+  if (!v || v.readyState === undefined) return Promise.resolve();
+  if (Math.abs((v.currentTime || 0) - sec) < .004 && v.readyState >= 2) return Promise.resolve();
+  return new Promise(r => {
+    let fin = false; const done = () => { if (!fin){ fin = true; v.removeEventListener('seeked', done); r(); } };
+    v.addEventListener('seeked', done); setTimeout(done, 2500);
+    try { v.currentTime = sec; } catch(e){ done(); }
+  });
+}
+async function vxMediaPrep(i, X){
+  const st = S.stops[i], items = [], maxPx = Math.max(X.W, X.H) * 1.2, vidMax = +$('vidMax').value * 1000, photoMs = +$('photoSec').value * 1000;
+  for (const it of st.media){
+    let blob = null; try { blob = await IDB.get(it.id); } catch(e){}
+    if (!blob) continue;
+    if (it.type === 'video'){
+      const u = URL.createObjectURL(blob), v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto';
+      await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 6000); v.src = u; });
+      const d = isFinite(v.duration) && v.duration > 0 ? v.duration * 1000 : vidMax;
+      items.push({type:'video', el:v, w:v.videoWidth || 1280, h:v.videoHeight || 720, dur:Math.max(300, Math.min(d, vidMax)),
+        close:() => { try { v.removeAttribute('src'); v.load(); } catch(e){} URL.revokeObjectURL(u); }});
+    } else {
+      const im = await vxLoadImage(blob, maxPx);
+      items.push({type:'image', el:im.el, w:im.w, h:im.h, dur:photoMs, close:im.close});
+    }
+  }
+  return items;
+}
+function vxThumb(it, k){
+  const s = Math.round(40 * k), c = document.createElement('canvas'); c.width = c.height = s;
+  try { const x = c.getContext('2d'), sc = Math.max(s / it.w, s / it.h); x.drawImage(it.el, (s - it.w * sc) / 2, (s - it.h * sc) / 2, it.w * sc, it.h * sc); } catch(e){}
+  return c;
+}
+/* Medya sahnesinin zaman çizelgesi: playMedia ile aynı sıralama ve süreler */
+function vxMediaPlan(i, items, X){
+  if (!items.length) return {i, items, T:[], Tc:0, colDur:0, total:0};
+  const style = mediaStyle === 'cinema' ? 'cinema' : 'polaroid', rnd0 = seeded(S.stops[i].id + ':' + items.length);
+  const T = []; let t = 0;
+  items.forEach(it => { T.push(t); t += it.dur; it.rot = style === 'polaroid' ? -3.2 + rnd0() * 6.4 : 0; it.kb = {dx:-2.5 + rnd0() * 5, dy:-2.5 + rnd0() * 5, inward:rnd0() < .7}; it.y1 = -40 + rnd0() * 60; });
+  const live = style === 'cinema' ? 1 : Math.min(3, items.length);
+  const colDur = style === 'cinema' ? 720 : Math.min(900, 660 + (live - 1) * 40);
+  const pin = X.scr([S.stops[i].lat, S.stops[i].lng]);
+  const far = Math.ceil(Math.hypot(Math.max(pin.x, X.Wl - pin.x), Math.max(pin.y, X.Hl - pin.y))) + 20;
+  return {i, items, T, Tc:t, colDur, total:t + colDur + 140, style, origin:pin, tx:pin.x + BUB_OFF[0], ty:pin.y + BUB_OFF[1], far, live, n:visNums()[i], name:S.stops[i].name};
+}
+
+/* Kamera: ekrandaki camStep ile aynı yumuşak takip, sanal saatle */
+function vxFitZoom(b, Wl, Hl){
+  const a = map.project(b.getNorthWest(), 0), c = map.project(b.getSouthEast(), 0);
+  const dx = Math.max(Math.abs(c.x - a.x), 1e-9), dy = Math.max(Math.abs(c.y - a.y), 1e-9);
+  return Math.log2(Math.min((Wl - VX_PAD) / dx, (Hl - VX_PAD) / dy));
+}
+function vxCam(X, dt, pos, zd){
+  const P = map.project(L.latLng(pos), 0);
+  if (!X.cam){ X.cam = {z:zd, p:P}; return; }
+  const c = X.cam, dpx = P.distanceTo(c.p) * 2 ** c.z;
+  c.z += (zd - c.z) * (1 - Math.exp(-dt / 430));
+  c.p = c.p.add(P.subtract(c.p).multiplyBy(1 - Math.exp(-dt / (dpx > 1500 ? 430 : 140))));
+}
+const vxSettled = (X, pos, z) => !X.cam || (Math.abs(X.cam.z - z) < .06 && map.project(L.latLng(pos), 0).distanceTo(X.cam.p) * 2 ** X.cam.z < 4);
+
+/* Durum makinesi: ekrandaki tick() mantığının sanal saatli kopyası. Ekrandaki animasyona dokunmaz. */
+function vxStep(X, dt){
+  const tl = X.tl;
+  X.vt += dt;
+  if (X.phase === 'media'){
+    X.mt += dt;
+    if (X.mt >= X.media.total){
+      const M = X.media;
+      if (M.items.length) X.bubbles.push({i:M.i, born:X.vt, thumb:M.thumb, n:S.stops[M.i].media.length, video:S.stops[M.i].media[0].type === 'video'});
+      M.items.forEach(it => it.close && it.close());
+      X.media = null; X.phase = 'move'; X.idle = false;
+    }
+    return;
+  }
+  if (X.phase === 'settle'){
+    const s = X.settle; s.el += dt;
+    vxCam(X, dt, s.pos, s.z);
+    if (vxSettled(X, s.pos, s.z) || s.el > 1300) vxBeginMedia(X, s.i);
+    return;
+  }
+  if (X.phase === 'outro'){
+    X.ot += dt;
+    const e = E_IO(clamp01(X.ot / 1400)), o = X.outro;
+    X.cam = {z:o.z0 + (o.z1 - o.z0) * e, p:L.point(o.p0.x + (o.p1.x - o.p0.x) * e, o.p0.y + (o.p1.y - o.p0.y) * e)};
+    if (X.ot >= 2000) X.done = true;
+    return;
+  }
+  const t = X.t;
+  let pos = null, waiting = false, camPos = null, camZ = null;
+  const nums = X.nums;
+  for (const s of tl.segs){
+    if (t < s.t0) break;
+    if (t >= s.t1){ X.prog[s.k] = {full:true}; vxReveal(X, s.i); continue; }
+    vxReveal(X, s.i);
+    const m = MODES[s.mode];
+    if (X.lastSeg !== s.i){
+      X.lastSeg = s.i; X.prevP = null;
+      if (s.vis){
+        const st = S.stops[s.i], nv = nextVis(s.i);
+        X.cap = {k:`Durak ${pad2(nums[s.i])}${st.arr ? ' · ' + hhmm(st.arr) : ''}`, v:st.name, s:st.note || `Sırada ${m.ad.toLowerCase()} ile ${nv >= 0 ? S.stops[nv].name : S.stops[s.i+1].name}`, color:X.TH.ink};
+      }
+      X.pos = s.g[0];
+      if (vxWants(X, s.i)){ vxBeginSettle(X, s.i, s.g[0], s.arrZ); return; }
+    }
+    if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; camPos = pos; camZ = s.arrZ; X.prog[s.k] = {d:0}; }
+    else {
+      if (X.curMode !== s.mode){ X.curMode = s.mode; X.mvPop = X.vt; X.mirror = false; X.heading = 0; }
+      if (X.capSeg !== s.i){
+        X.capSeg = s.i;
+        const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
+        const seg = S.segs[s.i], real = seg && seg.durMs ? seg.durMs / 60000 : s.len / 1000 / m.kmh * 60;
+        X.cap = {k:m.ad, v:`${from.name} → ${to.name}`, s:`${fmtKm(s.len)} km · ${seg && seg.durMs ? '' : 'yaklaşık '}${fmtMin(real)}`, color:mcol(m)};
+      }
+      const raw = (t - s.pauseEnd) / (s.t1 - s.pauseEnd), frac = ease(raw), d = s.len * frac;
+      const r = pointAtDist(s, d);
+      X.prog[s.k] = {d, k:r.k, p:r.p};
+      pos = r.p; X.frac = frac;
+      vxOrient(X, pos, s, dt);
+      if (m.icon === 'walk') vxFoot(X, s, d);
+      if (m.water && X.vt - X.lastFx > (m.icon === 'gondola' ? 420 : 260)){ X.lastFx = X.vt; X.fx.push({kind:'ripple', p:pos, color:mcol(m), born:X.vt, life:1700}); }
+      const breathe = s.camZ >= 13 ? .55 : .3;
+      camZ = s.camZ - breathe * Math.sin(Math.PI * raw);
+      const wgt = Math.max(0, Math.min(1, (11 - s.camZ) / 4));
+      camPos = wgt ? [pos[0] + (s.center.lat - pos[0]) * wgt, pos[1] + (s.center.lng - pos[1]) * wgt] : pos;
+    }
+  }
+  const lastSeg = tl.segs[tl.segs.length - 1];
+  if (t >= lastSeg.t1){
+    const li = tl.vl; vxReveal(X, li);
+    pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true; camPos = pos; camZ = tl.endZ;
+    if (X.capSeg !== 'end'){
+      X.capSeg = 'end';
+      X.cap = {k:'Son durak', v:S.stops[li].name, s:`${$('stTotal').textContent} km yol · ${$('stWalk').textContent} km yürüyüş · ${$('stSteps').textContent} adım`, color:X.TH.ink};
+      X.pos = pos;
+      if (vxWants(X, li)){ vxBeginSettle(X, li, pos, tl.endZ); return; }
+    }
+  }
+  X.idle = waiting;
+  if (pos) X.pos = pos;
+  if (camPos && X.follow) vxCam(X, dt, camPos, camZ);
+  if (t >= tl.end){
+    const b = L.latLngBounds(tl.segs.flatMap(s => s.g)), c = b.getCenter();
+    X.phase = 'outro'; X.ot = 0; X.idle = true;
+    X.outro = {z0:X.cam.z, p0:X.cam.p, z1:Math.min(16, vxFitZoom(b, X.Wl, X.Hl)), p1:map.project(c, 0)};
+    return;
+  }
+  X.t += dt;
+}
+const vxWants = (X, i) => mediaOn && S.stops[i] && !S.stops[i].hidden && S.stops[i].media.length && !X.shown.has(i);
+function vxReveal(X, i){
+  if (X.revealed.has(i)) return; X.revealed.add(i);
+  if (!S.stops[i].hidden) X.fx.push({kind:'pulse', p:[S.stops[i].lat, S.stops[i].lng], color:X.TH.ink, born:X.vt, life:1200});
+}
+function vxBeginSettle(X, i, pos, z){
+  X.idle = true; X.shown.add(i);
+  X.mediaLoad = vxMediaPrep(i, X);
+  if (!X.follow){ vxBeginMedia(X, i); return; }
+  X.phase = 'settle'; X.settle = {i, pos, z, el:0};
+}
+function vxBeginMedia(X, i){
+  X.phase = 'media'; X.mt = 0; X.settle = null;
+  const load = X.mediaLoad; X.mediaLoad = null;
+  X.media = {i, items:[], T:[], Tc:0, colDur:0, total:0};
+  X.pending = load.catch(() => []).then(items => {
+    X.media = vxMediaPlan(i, items, X);
+    if (items.length) X.media.thumb = vxThumb(items[0], X.k);
+  });
+}
+function vxOrient(X, pos, s, dt){
+  const P = map.project(L.latLng(pos), 0), m = MODES[s.mode];
+  if (X.prevP){
+    const f = 2 ** X.cam.z, dx = (P.x - X.prevP.x) * f, dy = (P.y - X.prevP.y) * f;
+    if (m.icon === 'plane'){
+      if (Math.hypot(dx, dy) > .3){
+        const target = Math.atan2(dx, -dy) * 180 / Math.PI, diff = ((target - X.heading + 540) % 360) - 180;
+        X.heading += diff * (1 - Math.pow(.8, dt / 16.7));
+      }
+    } else if (Math.abs(dx) > .7) X.mirror = dx < 0;
+  }
+  X.prevP = P;
+}
+function vxFoot(X, s, d){
+  const lat = s.g[0][0], spacing = 11 * 156543.03392 * Math.cos(rad(lat)) / 2 ** X.cam.z;
+  if (!X.foot || X.foot.seg !== s.i) X.foot = {seg:s.i, next:spacing, side:1};
+  let guard = 0;
+  while (X.foot.next <= d && guard++ < 40){
+    const r = pointAtDist(s, X.foot.next);
+    const A = map.project(L.latLng(s.g[r.k-1]), 0), B = map.project(L.latLng(s.g[r.k]), 0), P = map.project(L.latLng(r.p), 0);
+    const len = Math.hypot(B.x - A.x, B.y - A.y) || 1, off = 2.6 * X.foot.side / 2 ** X.cam.z;
+    X.dots.push(L.point(P.x - (B.y - A.y) / len * off, P.y + (B.x - A.x) / len * off));
+    X.foot.next += spacing; X.foot.side *= -1;
+  }
+}
+
+/* ---------- Kare çizimi ---------- */
+function vxTileList(X){
+  const src = X.src, cam = X.cam, tz = Math.max(0, Math.min(src.max, Math.round(cam.z + Math.max(0, Math.log2(X.k) - 1))));
+  const ts = 256 * 2 ** (cam.z - tz), cx = cam.p.x * 2 ** tz, cy = cam.p.y * 2 ** tz;
+  const x0 = Math.floor((cx - X.Wl / 2 * 256 / ts) / 256), x1 = Math.floor((cx + X.Wl / 2 * 256 / ts) / 256);
+  const y0 = Math.floor((cy - X.Hl / 2 * 256 / ts) / 256), y1 = Math.floor((cy + X.Hl / 2 * 256 / ts) / 256);
+  const out = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){
+    const e = X.tiles.get(tz, x, y);
+    if (e) out.push({e, x, y, z:tz, dx:(x * 256 - cx) / 256 * ts + X.Wl / 2, dy:(y * 256 - cy) / 256 * ts + X.Hl / 2, ts});
+  }
+  return out;
+}
+function vxDrawTiles(c, X, list){
+  c.fillStyle = X.TH.bg; c.fillRect(0, 0, X.Wl, X.Hl);
+  const ov = .6 / X.k;
+  for (const t of list){
+    if (t.e.img){ try { c.drawImage(t.e.img, t.dx, t.dy, t.ts + ov, t.ts + ov); } catch(e){} continue; }
+    for (let d = 1; d <= 4 && t.z - d >= 0; d++){   /* eksik karo: üst seviyedeki karonun bir parçasını büyüt */
+      const pe = X.tiles.get(t.z - d, t.x >> d, t.y >> d, true);
+      if (pe && pe.img){
+        const n = 2 ** t.z, xx = ((t.x % n) + n) % n, sz = 256 >> d, pw = pe.img.width || 256, f = pw / 256;
+        try { c.drawImage(pe.img, (xx - ((xx >> d) << d)) * sz * f, (t.y - ((t.y >> d) << d)) * sz * f, sz * f, sz * f, t.dx, t.dy, t.ts + ov, t.ts + ov); } catch(e){}
+        break;
+      }
+    }
+  }
+}
+function vxPoly(c, X, P){
+  const f = 2 ** X.cam.z, ox = X.cam.p.x, oy = X.cam.p.y, hw = X.Wl / 2, hh = X.Hl / 2;
+  c.beginPath();
+  for (let i = 0; i < P.length; i++){ const x = (P[i].x - ox) * f + hw, y = (P[i].y - oy) * f + hh; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+}
+function vxStroke(c, color, w, alpha, dash){
+  c.globalAlpha = alpha; c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.setLineDash(dash ? dash.split(' ').map(Number) : []); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+}
+function vxPin(c, x, y, n, sel, TH, alpha){
+  c.save(); c.globalAlpha = alpha;
+  vxShadow(c, 10, 3, .18); c.beginPath(); c.arc(x, y, 12, 0, Math.PI * 2); c.fillStyle = sel ? TH.ink : TH.glass; c.fill(); vxNoShadow(c);
+  c.beginPath(); c.arc(x, y, 11.25, 0, Math.PI * 2); c.strokeStyle = TH.ink; c.lineWidth = 1.5; c.stroke();
+  vxFont(c, 600, 9.5, VXF.M); c.fillStyle = sel ? TH.onInk : TH.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(pad2(n), x, y + .5);
+  c.restore();
+}
+function vxLabel(c, x, y, text, TH){
+  vxFont(c, 700, 12.5, VXF.D); vxLS(c, 0);
+  const w = Math.min(vxTW(c, text), 260) + 22, h = 26, bx = x - w / 2, by = y - 20 - h;
+  vxGlass(c, bx, by, w, h, 13, TH, [18, 6, .16]);
+  c.fillStyle = TH.ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(vxWrap(c, text, 260, 1)[0] || '', x, by + h / 2 + .5);
+}
+function vxBubble(c, X, b){
+  const st = S.stops[b.i], p = X.scr([st.lat, st.lng]), age = X.vt - b.born, e = E_BUB(clamp01(age / 600));
+  const x = p.x + 10, y = p.y + 8, TH = X.TH;
+  c.save(); c.globalAlpha = clamp01(age / 600 * 1.6);
+  c.translate(x + 23 - 14 * (1 - e), y + 23 - 14 * (1 - e)); c.scale(.2 + .8 * e, .2 + .8 * e); c.translate(-23, -23);
+  [[-7, -7, 4], [-12, -12, 2]].forEach(([dx, dy, r]) => { c.beginPath(); c.arc(dx + r, dy + r, r, 0, Math.PI * 2); c.fillStyle = TH.glass; c.fill(); });
+  vxGlass(c, 0, 0, 46, 46, 15, TH, [22, 8, .22]);
+  c.save(); vxRR(c, 3, 3, 40, 40, 12); c.clip(); if (b.thumb){ try { c.drawImage(b.thumb, 3, 3, 40, 40); } catch(e2){} } c.restore();
+  if (b.video){ c.beginPath(); c.arc(23, 23, 9, 0, Math.PI * 2); c.fillStyle = 'rgba(0,0,0,.5)'; c.fill(); c.beginPath(); c.moveTo(20.5, 19); c.lineTo(27, 23); c.lineTo(20.5, 27); c.closePath(); c.fillStyle = '#fff'; c.fill(); }
+  if (b.n > 1){ const t = String(b.n); vxFont(c, 600, 10, VXF.M); const w = Math.max(18, vxTW(c, t) + 8); vxRR(c, 52 - w, -6, w, 18, 9); c.fillStyle = TH.ink; c.fill(); c.fillStyle = TH.onInk; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 52 - w / 2, 3.5); }
+  c.restore();
+}
+function vxMover(c, X){
+  if (!X.pos) return;
+  const p = X.scr(X.pos), m = MODES[X.curMode], TH = X.TH, I = X.icons, moving = !X.idle;
+  const pe = E_MV(clamp01((X.vt - X.mvPop) / 500));
+  c.save(); c.translate(p.x, p.y); c.scale(.55 + .45 * pe, .55 + .45 * pe); c.globalAlpha = clamp01((X.vt - X.mvPop) / 500 * 1.5);
+  if (m.icon === 'plane'){
+    const alt = moving ? Math.sin(Math.PI * (X.frac || 0)) : 0;
+    if (I.planeShadow){ c.save(); c.globalAlpha *= .35 - alt * .15; c.translate(alt * 16, alt * 20); c.rotate(X.heading * Math.PI / 180); const s = 30 * (1 - alt * .25); c.drawImage(I.planeShadow, -s / 2, -s / 2, s, s); c.restore(); }
+    c.rotate(X.heading * Math.PI / 180);
+    const s = 36 * (1 + alt * .45); vxShadow(c, 1, 1, .25);
+    if (I.plane) c.drawImage(I.plane, -s / 2, -s / 2, s, s);
+    c.restore(); return;
+  }
+  vxShadow(c, 26, 10, .26); c.beginPath(); c.arc(0, 0, 26, 0, Math.PI * 2); c.fillStyle = TH.glass; c.fill(); vxNoShadow(c);
+  c.beginPath(); c.arc(0, 0, 25, 0, Math.PI * 2); c.strokeStyle = mcol(m); c.lineWidth = 2; c.stroke();
+  c.beginPath(); c.arc(0, 0, 25.5, 0, Math.PI * 2); c.strokeStyle = TH.line; c.lineWidth = 1; c.stroke();
+  const vt = X.vt;
+  let rot = 0, dy = 0;
+  if (moving){
+    if (m.icon === 'walk') dy = -1.6 * Math.abs(Math.sin(vt / 260 * Math.PI));
+    else if (m.icon === 'bike') dy = -1.6 * Math.abs(Math.sin(vt / 300 * Math.PI));
+    else if (m.icon === 'car' || m.icon === 'bus') dy = -.9 * Math.abs(Math.sin(vt / 320 * Math.PI));
+    else if (m.icon === 'boat') rot = 5 * Math.sin(vt / 2400 * Math.PI * 2);
+    else if (m.icon === 'gondola') rot = 5 * Math.sin(vt / 3200 * Math.PI * 2);
+    else if (m.icon === 'cable') rot = 7 * Math.sin(vt / 2800 * Math.PI * 2);
+  }
+  const im = m.icon === 'walk' ? (moving && Math.floor(vt / 260) % 2 ? I.walkB : I.walkA) : I[m.icon];
+  if (X.mirror) c.scale(-1, 1);
+  c.translate(0, dy); c.rotate(rot * Math.PI / 180);
+  if (im) c.drawImage(im, -15, -15, 30, 30);
+  c.restore();
+}
+function vxCaption(c, X){
+  const cap = X.cap; if (!cap) return;
+  const TH = X.TH, x = 16, y = 16, maxW = Math.min(380, X.Wl - 120), inner = maxW - 32;
+  vxFont(c, 600, 10.5, VXF.D); vxLS(c, 1.15); const kT = cap.k.toLocaleUpperCase('tr-TR'), kw = vxTW(c, kT) + 15;
+  vxFont(c, 850, 23, VXF.D, 'semi-expanded'); vxLS(c, -.35); const vL = vxWrap(c, cap.v, inner, 3); const vw = Math.max(0, ...vL.map(l => vxTW(c, l)));
+  vxFont(c, 400, 12.5, VXF.D); vxLS(c, 0); const sL = cap.s ? vxWrap(c, cap.s, inner, 2) : []; const sw = Math.max(0, ...sL.map(l => vxTW(c, l)));
+  const w = Math.min(maxW, Math.max(kw, vw, sw) + 32), h = 12 + 10.5 + 6 + vL.length * 24.4 + (sL.length ? 4 + sL.length * 18 : 0) + 13;
+  vxGlass(c, x, y, w, h, 20, TH);
+  c.textAlign = 'left'; c.textBaseline = 'top';
+  c.beginPath(); c.arc(x + 16 + 4, y + 12 + 5, 4, 0, Math.PI * 2); c.fillStyle = cap.color || TH.ink; c.fill();
+  vxFont(c, 600, 10.5, VXF.D); vxLS(c, 1.15); c.fillStyle = TH.ink3; c.fillText(kT, x + 31, y + 12);
+  vxFont(c, 850, 23, VXF.D, 'semi-expanded'); vxLS(c, -.35); c.fillStyle = TH.ink;
+  vL.forEach((l, j) => c.fillText(l, x + 16, y + 12 + 10.5 + 6 + j * 24.4));
+  vxFont(c, 400, 12.5, VXF.D); vxLS(c, 0); c.fillStyle = TH.ink2;
+  sL.forEach((l, j) => c.fillText(l, x + 16, y + 12 + 10.5 + 6 + vL.length * 24.4 + 4 + j * 18));
+}
+function vxTitle(c, X){
+  if (!S.title) return;
+  const TH = X.TH, fs = Math.max(22, Math.min(40, X.Wl * .054)), maxW = X.Wl - 32 - 40;
+  vxFont(c, 900, fs, VXF.D, 'expanded'); vxLS(c, -fs * .02);
+  const L0 = vxWrap(c, S.title, maxW, 2), w = Math.max(...L0.map(l => vxTW(c, l))) + 40, lh = fs * 1.02, h = L0.length * lh + 25;
+  const x = (X.Wl - w) / 2, y = X.Hl - 22 - h;
+  vxGlass(c, x, y, w, h, 22, TH);
+  c.fillStyle = TH.ink; c.textAlign = 'center'; c.textBaseline = 'top';
+  L0.forEach((l, j) => c.fillText(l, X.Wl / 2, y + 12 + j * lh + fs * .02));
+  vxLS(c, 0);
+}
+function vxMark(c, X){
+  c.save(); vxFont(c, 800, 13, VXF.D, 'expanded'); vxLS(c, .3);
+  const w = vxTW(c, 'Rotam') + 22, x = X.Wl - 14 - w, y = 14;
+  c.globalAlpha = .9; vxGlass(c, x, y, w, 26, 13, X.TH, [14, 4, .14]);
+  c.fillStyle = X.TH.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Rotam', x + w / 2, y + 13.5);
+  c.restore(); vxLS(c, 0);
+}
+function vxAttr(c, X){
+  const t = (X.src.attr || '').replace(/<[^>]+>/g, '').replace(/&copy;/g, '©').replace(/&amp;/g, '&');
+  if (!t) return;
+  c.save(); vxFont(c, 400, 7.5, VXF.D); vxLS(c, 0);
+  const w = vxTW(c, t) + 8; c.globalAlpha = .7; c.fillStyle = X.TH.glass; c.fillRect(X.Wl - w, X.Hl - 11, w, 11);
+  c.fillStyle = X.TH.ink3; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(t, X.Wl - 4, X.Hl - 5.2); c.restore();
+}
+function vxFx(c, X){
+  X.fx = X.fx.filter(f => X.vt - f.born < f.life);
+  for (const f of X.fx){
+    const pr = clamp01((X.vt - f.born) / f.life), e = E_OUT(pr), p = X.scr(f.p), sc = .3 + 1.4 * e;
+    c.beginPath(); c.arc(p.x, p.y, (f.kind === 'pulse' ? 30 : 21) * sc, 0, Math.PI * 2);
+    c.globalAlpha = .75 * (1 - e); c.strokeStyle = f.color; c.lineWidth = (f.kind === 'pulse' ? 2 : 1.5) * sc; c.stroke(); c.globalAlpha = 1;
+  }
+}
+async function vxDraw(X){
+  const c = X.ctx;
+  c.setTransform(X.k, 0, 0, X.k, 0, 0); c.__k = X.k;
+  /* Harita: önce bu karenin karolarını bekle */
+  const list = vxTileList(X), pend = list.filter(t => !t.e.done).map(t => t.e.p);
+  if (pend.length) await Promise.race([Promise.all(pend), wait(16000)]);
+  if (X.frame === 0 && !X.tiles.stats().oks) throw new Error('tiles');
+  vxDrawTiles(c, X, list);
+  const TH = X.TH, tl = X.tl;
+  /* Soluk tam rota, soluk pinler */
+  tl.segs.forEach(s => { const m = MODES[s.mode], w = m.air ? 3 : 4.5; vxPoly(c, X, s.P); vxStroke(c, TH.halo, w + 5, .14); vxStroke(c, mcol(m), w, .14, dashFor(m)); });
+  S.stops.forEach((s, i) => { if (!s.hidden) { const p = X.scr([s.lat, s.lng]); vxPin(c, p.x, p.y, X.nums[i], false, TH, .25); } });
+  /* İlerleyen iz */
+  tl.segs.forEach(s => {
+    const pr = X.prog[s.k]; if (!pr) return;
+    const m = MODES[s.mode], walk = m.icon === 'walk';
+    const pts = pr.full ? s.P : [...s.P.slice(0, pr.k || 0), map.project(L.latLng(pr.p || s.g[0]), 0)];
+    if (pts.length < 2) return;
+    vxPoly(c, X, pts); vxStroke(c, mcol(m), walk ? 2 : (m.air ? 3 : 5), walk ? .28 : 1, walk ? null : dashFor(m));
+  });
+  if (X.dots.length){
+    const f = 2 ** X.cam.z, col = mcol(MODES.walk); c.fillStyle = col; c.globalAlpha = .9; c.beginPath();
+    for (const d of X.dots){ const x = (d.x - X.cam.p.x) * f + X.Wl / 2, y = (d.y - X.cam.p.y) * f + X.Hl / 2; if (x > -5 && y > -5 && x < X.Wl + 5 && y < X.Hl + 5){ c.moveTo(x + 1.7, y); c.arc(x, y, 1.7, 0, Math.PI * 2); } }
+    c.fill(); c.globalAlpha = 1;
+  }
+  vxFx(c, X);
+  const shownPins = [...X.revealed].filter(i => !S.stops[i].hidden);
+  shownPins.forEach(i => { const p = X.scr([S.stops[i].lat, S.stops[i].lng]); vxPin(c, p.x, p.y, X.nums[i], true, TH, 1); });
+  X.bubbles.forEach(b => vxBubble(c, X, b));
+  vxMover(c, X);
+  shownPins.forEach(i => { const p = X.scr([S.stops[i].lat, S.stops[i].lng]); vxLabel(c, p.x, p.y, S.stops[i].name, TH); });
+  vxCaption(c, X);
+  vxTitle(c, X);
+  if (X.media && X.media.items.length) await vxDrawMedia(c, X);
+  if (X.wm) vxMark(c, X);
+  vxAttr(c, X);
+}
+/* Arkadaki haritayı bulanıklaştır + karart (medya perdesi) */
+function vxScrim(c, X, a){
+  if (a <= 0) return;
+  const cv = X.canvas;
+  if (!X.blur){ X.blur = document.createElement('canvas'); X.blur.width = Math.max(1, Math.round(X.W / 10)); X.blur.height = Math.max(1, Math.round(X.H / 10)); }
+  try {
+    const b = X.blur, bx = b.getContext('2d');
+    bx.imageSmoothingQuality = 'high'; bx.drawImage(cv, 0, 0, b.width, b.height);
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = a; c.imageSmoothingQuality = 'high'; c.drawImage(b, 0, 0, X.W, X.H); c.restore();
+  } catch(e){}
+  c.globalAlpha = a; c.fillStyle = 'rgb(8,10,14)'; c.globalAlpha = .32 * a; c.fillRect(0, 0, X.Wl, X.Hl); c.globalAlpha = 1;
+}
+function vxDrawEl(c, it, x, y, w, h, kb, prog){
+  let s = 1, ox = 0, oy = 0;
+  if (kb){ const p = clamp01(prog); s = kb.inward ? 1.06 + .1 * p : 1.16 - .1 * p; ox = kb.dx * p / 100 * w * s; oy = kb.dy * p / 100 * h * s; }
+  const cx = x + w / 2 + ox, cy = y + h / 2 + oy;
+  try { c.drawImage(it.el, cx - w * s / 2, cy - h * s / 2, w * s, h * s); } catch(e){}
+}
+async function vxDrawMedia(c, X){
+  const M = X.media, mt = X.mt, items = M.items, n = items.length, Wl = X.Wl, Hl = X.Hl;
+  const colT = mt - M.Tc, gone = colT >= M.colDur + 140;
+  let cur = 0; for (let j = 0; j < n; j++) if (mt >= M.T[j]) cur = j;
+  const scrimA = Math.min(clamp01(mt / 450), colT > 0 ? 1 - clamp01(colT / 450) : 1);
+  vxScrim(c, X, scrimA);
+  if (gone) return;
+  const it = items[cur], local = Math.max(0, Math.min(mt, M.Tc) - M.T[cur]);
+  if (it.type === 'video') await vxSeek(it.el, Math.min(local, it.dur - 40) / 1000);
+  const photoMs = +$('photoSec').value * 1000;
+  if (M.style === 'cinema'){
+    const drawCard = (j, alpha, clip) => {
+      const im = items[j]; c.save(); c.globalAlpha = alpha;
+      if (clip){ c.beginPath(); c.arc(clip[0], clip[1], Math.max(0, clip[2]), 0, Math.PI * 2); c.clip(); }
+      c.fillStyle = '#000'; c.fillRect(0, 0, Wl, Hl);
+      const sc = Math.max(Wl / im.w, Hl / im.h), w = im.w * sc, h = im.h * sc;
+      vxDrawEl(c, im, (Wl - w) / 2, (Hl - h) / 2, w, h, im.type === 'image' ? im.kb : null, (mt - M.T[j]) / (photoMs + 900));
+      const g = c.createLinearGradient(0, Hl - 190, 0, Hl);
+      if (g){ g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.62)'); c.fillStyle = g; c.fillRect(0, Hl - 190, Wl, 190); }
+      const fs = Math.max(20, Math.min(34, Wl * .052)); vxFont(c, 800, fs, VXF.D, 'semi-expanded');
+      const nT = M.n ? pad2(M.n) : '··', cnt = n > 1 ? `${j + 1} / ${n}` : '';
+      vxFont(c, 600, 11, VXF.M); const nw = vxTW(c, nT); vxFont(c, 600, 10.5, VXF.M); const cw = cnt ? vxTW(c, cnt) : 0;
+      vxFont(c, 800, fs, VXF.D, 'semi-expanded'); const lines = vxWrap(c, M.name, Wl - 44 - nw - cw - 20, 2), by = Hl - 32;
+      c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillStyle = '#fff';
+      lines.forEach((l, q) => c.fillText(l, 22 + nw + 10, by - (lines.length - 1 - q) * fs * 1.1));
+      vxFont(c, 600, 11, VXF.M); c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText(nT, 22, by);
+      if (cnt){ vxFont(c, 600, 10.5, VXF.M); c.textAlign = 'right'; c.fillText(cnt, Wl - 22, by); }
+      if (im.type === 'video'){ c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(0, Hl - 2, Wl * clamp01((Math.min(mt, M.Tc) - M.T[j]) / im.dur), 2); }
+      c.restore();
+    };
+    if (colT >= 0){ const e = E_IO(clamp01(colT / 720)); drawCard(cur, 1, [M.tx, M.ty, (M.far + 200) + (23 - M.far - 200) * e]); return; }
+    const since = mt - M.T[cur];
+    if (cur > 0 && since < 550) drawCard(cur - 1, 1 - E_CSS(since / 550));
+    if (cur === 0 && since < 780) drawCard(0, 1, [M.origin.x, M.origin.y, M.far * E_IO(since / 780)]);
+    else drawCard(cur, cur > 0 ? E_OUT(clamp01(since / 520)) : 1);
+    return;
+  }
+  /* Polaroid deste */
+  const CX = Wl / 2, CY = Hl / 2, boxW = Math.min(Wl * .78, 560), boxH = Math.min(Hl * .6, 620);
+  const geo = im => { const s = Math.min(boxW / im.w, boxH / im.h, 1), pw = im.w * s, ph = im.h * s; return {pw, ph, cw:pw + 20, ch:ph + 10 + 45}; };
+  const deck = (d, r0, side) => d <= 0 ? {x:0, y:0, r:r0, s:1, b:1, o:1} : {x:side * d * 18, y:-d * 12, r:r0 + side * (4 + d * 3), s:1 - d * .06, b:1 - d * .2, o:d > 2 ? 0 : 1};
+  const lerp = (a, b, e) => ({x:a.x + (b.x - a.x) * e, y:a.y + (b.y - a.y) * e, r:a.r + (b.r - a.r) * e, s:a.s + (b.s - a.s) * e, b:a.b + (b.b - a.b) * e, o:a.o + (b.o - a.o) * e});
+  const stateAt = j => {
+    const im = items[j], side = j % 2 ? 1 : -1;
+    if (j === cur){
+      const ed = j === 0 ? 760 : 580, p = (Math.min(mt, M.Tc) - M.T[j]) / ed;
+      if (p < 1){
+        const g = geo(im), big = Math.max(g.cw, g.ch);
+        const from = j === 0 ? {x:M.origin.x - CX, y:M.origin.y - CY, r:im.rot - 14, s:Math.max(.04, 34 / big), b:1, o:.5}
+          : {x:Wl * .62, y:im.y1, r:im.rot + 16, s:.96, b:1, o:0};
+        const st = lerp(from, deck(0, im.rot, side), E_POP(clamp01(p))); st.o = clamp01(st.o); return st;
+      }
+      return deck(0, im.rot, side);
+    }
+    const d = cur - j, p = E_DECK(clamp01((Math.min(mt, M.Tc) - M.T[cur]) / 620));
+    return lerp(deck(d - 1, im.rot, side), deck(d, im.rot, side), p);
+  };
+  const first = Math.max(0, cur - 3), liveFrom = Math.max(0, n - M.live);
+  for (let j = first; j <= cur; j++){
+    let st = stateAt(j);
+    if (colT >= 0){
+      if (j < liveFrom) continue;
+      const jj = j - liveFrom, L1 = n - liveFrom, g = geo(items[j]), big = Math.max(g.cw, g.ch);
+      const e = E_COL(clamp01((colT - (L1 - 1 - jj) * 40) / 660));
+      st = lerp(st, {x:M.tx - CX, y:M.ty - CY, r:0, s:Math.max(.04, 46 / big), b:1, o:jj === L1 - 1 ? .9 : 0}, e);
+    }
+    if (st.o <= .01) continue;
+    const im = items[j], g = geo(im);
+    c.save(); c.globalAlpha = clamp01(st.o);
+    c.translate(CX + st.x, CY + st.y); c.rotate(st.r * Math.PI / 180); c.scale(st.s, st.s); c.translate(-g.cw / 2, -g.ch / 2);
+    vxShadow(c, 80, 34, .42); vxRR(c, 0, 0, g.cw, g.ch, 5); c.fillStyle = '#f6f5f1'; c.fill(); vxNoShadow(c);
+    c.save(); vxRR(c, 10, 10, g.pw, g.ph, 2); c.clip(); c.fillStyle = '#0d0e10'; c.fillRect(10, 10, g.pw, g.ph);
+    vxDrawEl(c, im, 10, 10, g.pw, g.ph, im.type === 'image' ? im.kb : null, (mt - M.T[j]) / (photoMs + 900));
+    if (im.type === 'video'){ c.globalAlpha *= .85; c.fillStyle = '#fff'; c.fillRect(10, 10 + g.ph - 3, g.pw * clamp01((Math.min(mt, M.Tc) - M.T[j]) / im.dur), 3); }
+    c.restore();
+    const ty = 10 + g.ph + 11 + 17, nT = M.n ? pad2(M.n) : '··', cnt = n > 1 ? `${j + 1} / ${n}` : '';
+    c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    vxFont(c, 600, 11, VXF.M); c.fillStyle = '#8d9096'; c.fillText(nT, 14, ty); const nw = vxTW(c, nT);
+    let cw = 0; if (cnt){ vxFont(c, 600, 10.5, VXF.M); cw = vxTW(c, cnt); c.textAlign = 'right'; c.fillText(cnt, g.cw - 14, ty); c.textAlign = 'left'; }
+    vxFont(c, 800, 18, VXF.D, 'semi-expanded'); c.fillStyle = '#1b1c1f'; c.fillText(vxWrap(c, M.name, g.cw - 28 - nw - 10 - (cw ? cw + 10 : 0), 1)[0] || '', 14 + nw + 10, ty);
+    if (st.b < .999){ vxRR(c, 0, 0, g.cw, g.ch, 5); c.fillStyle = `rgba(0,0,0,${1 - st.b})`; c.fill(); }
+    c.restore();
+  }
+}
+
+/* Tahmini süre (saniye) ve dosya boyutu: diyalogda gösterilir */
+function vxEstimate(){
+  const [vf, vl] = visRange(); if (vf < 0) return 0;
+  let vis = 0;
+  for (let i = vf; i < vl; i++) if (!S.stops[i].hidden) vis++;
+  let ms = Math.max(+$('dur').value * 1000, 750 * vis + 1500) + 1300 + 2000;
+  for (let i = vf; i <= vl; i++){
+    const s = S.stops[i]; if (s.hidden) continue;
+    if (mediaOn && s.media.length){ ms += 1300 + 140 + 900; s.media.forEach(m => { ms += m.type === 'video' ? Math.min(+$('vidMax').value, 15) * 1000 : +$('photoSec').value * 1000; }); }
+  }
+  return ms;
+}
+let vxJob = null;
+async function exportVideo(o = {}){
+  const q = VX_Q[o.q] ? o.q : '720', r = VX_R[o.r] ? o.r : 'r916', fps = +o.fps === 60 ? 60 : 30;
+  const [vf, vl] = visRange();
+  if (vf < 0 || vf === vl) throw new Error('stops');
+  const [W, H] = vxSize(q, r), k = Math.min(W, H) / VX_BASE, Wl = W / k, Hl = H / k;
+  const job = vxJob = {cancelled:false};
+  let enc = null, X = null;
+  try {
+    stopAnim(true);
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d', {alpha:false});
+    await vxFonts();
+    const TH = vxTheme(), src = TILE_SOURCES[tileIdx];
+    const tl = buildTimeline(b => vxFitZoom(b, Wl, Hl));
+    tl.segs.forEach(s => { s.P = s.g.map(p => map.project(L.latLng(p), 0)); });
+    const icons = await vxIcons(TH, k);
+    enc = await vxEncoder(canvas, W, H, fps, VX_Q[q].br[fps > 30 ? 1 : 0], o.forceMR);
+    X = {W, H, k, Wl, Hl, fps, canvas, ctx, TH, src, tl, icons, tiles:vxTiles(src, TH.dark, isMobile() ? 150 : 260), wm:!!VX_Q[q].wm, follow:follows(),
+      phase:'move', t:0, vt:0, frame:0, cam:null, lastSeg:-1, capSeg:-1, revealed:new Set(), shown:new Set(), prog:{}, dots:[], fx:[], bubbles:[],
+      curMode:tl.segs[0].mode, mvPop:-1000, heading:0, mirror:false, prevP:null, lastFx:-1000, foot:null, cap:null, pos:[S.stops[vf].lat, S.stops[vf].lng], idle:true, nums:visNums()};
+    X.scr = ll => { const P = map.project(L.latLng(ll), 0), f = 2 ** X.cam.z; return {x:(P.x - X.cam.p.x) * f + Wl / 2, y:(P.y - X.cam.p.y) * f + Hl / 2}; };
+    if (!X.follow){ const b = L.latLngBounds(tl.segs.flatMap(s => s.g)); X.cam = {z:Math.min(17, vxFitZoom(b, Wl, Hl)), p:map.project(b.getCenter(), 0)}; }
+    else X.cam = {z:tl.segs[0].arrZ, p:map.project(L.latLng(tl.segs[0].g[0]), 0)};
+    const dt = 1000 / fps, est = Math.max(1000, vxEstimate()), t0 = performance.now();
+    while (!X.done){
+      if (job.cancelled) throw new Error('cancel');
+      vxStep(X, dt);
+      if (X.pending){ const p = X.pending; X.pending = null; await p; }
+      await vxDraw(X);
+      await enc.add();
+      X.frame++;
+      if (o.onProgress && (X.frame % 4 === 0 || X.done)){
+        const f = X.done ? 1 : Math.min(.99, X.vt / Math.max(est, X.vt + 1500));
+        o.onProgress({f, frame:X.frame, vt:X.vt, elapsed:performance.now() - t0, realtime:enc.realtime});
+      }
+      if (X.frame % 20 === 0) await wait(0);
+    }
+    if (job.cancelled) throw new Error('cancel');
+    const blob = await enc.finish();
+    return {blob, ext:enc.kind, mode:enc.mode, frames:X.frame, W, H, fps, ms:X.vt, q, r};
+  } catch(e){
+    if (enc) enc.abort();
+    throw e;
+  } finally {
+    if (X){ if (X.media && X.media.items) X.media.items.forEach(it => it.close && it.close()); X.tiles.clear(); X.canvas.width = X.canvas.height = 0; if (X.blur) X.blur.width = X.blur.height = 0; }
+    if (vxJob === job) vxJob = null;
+  }
+}
+async function vxEncoder(canvas, W, H, fps, br, forceMR){
+  const frameUs = 1e6 / fps;
+  if (!forceMR && window.VideoEncoder && window.VideoFrame){
+    const base = {width:W, height:H, bitrate:br, framerate:fps};
+    const tryCfg = async list => { for (const c of list){ try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) return c; } catch(e){} } return null; };
+    const lv = W * H > 2.2e6 ? ['640034', '640033', '4d0034', '4d0033'] : W * H > 1e6 ? ['64002a', '640028', '4d0028', '42002a'] : ['64001f', '640028', '4d001f', '42001f'];
+    let kind = 'mp4', cfg = await tryCfg(lv.map(l => ({...base, codec:'avc1.' + l, avc:{format:'avc'}})));
+    if (!cfg){ kind = 'webm'; cfg = await tryCfg([{...base, codec:'vp09.00.51.08'}, {...base, codec:'vp09.00.41.08'}, {...base, codec:'vp8'}]); }
+    if (cfg){
+      const lib = await vxLib(kind);
+      const target = new lib.ArrayBufferTarget();
+      const muxer = kind === 'mp4'
+        ? new lib.Muxer({target, video:{codec:'avc', width:W, height:H, frameRate:fps}, fastStart:'in-memory', firstTimestampBehavior:'offset'})
+        : new lib.Muxer({target, video:{codec:cfg.codec === 'vp8' ? 'V_VP8' : 'V_VP9', width:W, height:H, frameRate:fps}, firstTimestampBehavior:'offset'});
+      let err = null, n = 0;
+      const ve = new VideoEncoder({output:(ch, meta) => { try { muxer.addVideoChunk(ch, meta); } catch(e){ err = e; } }, error:e => { err = e; }});
+      ve.configure(cfg);
+      return {kind, mode:'wc', realtime:false,
+        async add(){
+          if (err) throw err;
+          const f = new VideoFrame(canvas, {timestamp:Math.round(n * frameUs), duration:Math.round(frameUs)});
+          try { ve.encode(f, {keyFrame:n % (fps * 2) === 0}); } finally { f.close(); }
+          n++;
+          while (ve.encodeQueueSize > 3){ await new Promise(r => setTimeout(r, 2)); if (err) throw err; }
+        },
+        async finish(){ await ve.flush(); if (err) throw err; muxer.finalize(); try { ve.close(); } catch(e){} return new Blob([target.buffer], {type:kind === 'mp4' ? 'video/mp4' : 'video/webm'}); },
+        abort(){ try { if (ve.state !== 'closed') ve.close(); } catch(e){} }};
+    }
+  }
+  if (canvas.captureStream && window.MediaRecorder){
+    const types = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    const mimeType = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+    const stream = canvas.captureStream(0), track = stream.getVideoTracks()[0];
+    const mr = new MediaRecorder(stream, mimeType ? {mimeType, videoBitsPerSecond:br} : {videoBitsPerSecond:br});
+    const chunks = []; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    let t0 = 0, n = 0;
+    mr.start(1000);
+    return {kind:mimeType.includes('mp4') ? 'mp4' : 'webm', mode:'mr', realtime:true,
+      async add(){ if (!t0) t0 = performance.now(); const w = t0 + n * 1000 / fps - performance.now(); if (w > 1) await wait(w); if (track && track.requestFrame) track.requestFrame(); n++; },
+      finish(){ return new Promise(res => { mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); res(new Blob(chunks, {type:mimeType || 'video/webm'})); }; setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 1000 / fps + 60); }); },
+      abort(){ try { if (mr.state !== 'inactive'){ mr.ondataavailable = null; mr.stop(); } } catch(e){} stream.getTracks().forEach(t => t.stop()); }};
+  }
+  throw new Error('nocodec');
+}
+
+/* ---------- Dışa aktarma arayüzü ---------- */
+let vxPrefs = {q:'720', r:'r916', fps:30};
+try { const p = JSON.parse(localStorage.getItem('rotam-export')); if (p && VX_Q[p.q] && VX_R[p.r]) vxPrefs = {q:p.q, r:p.r, fps:+p.fps === 60 ? 60 : 30}; } catch(e){}
+function vxEstText(f){
+  const ms = vxEstimate(), q = VX_Q[f.q] || VX_Q['720'], mb = q.br[+f.fps === 60 ? 1 : 0] * ms / 1000 / 8 / 1e6, [W, H] = vxSize(f.q, f.r);
+  let t = `Çıktı ${W}×${H}, ${f.fps} fps · yaklaşık ${fmtClock(ms)} · ~${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+  if (isMobile() && f.q === '2160') t += '<br><b>Telefonda 4K uzun sürer, bellek yetmeyebilir; 1080p önerilir.</b>';
+  else if (isMobile() && mb > 350) t += '<br><b>Dosya büyük; telefonda bellek yetmeyebilir.</b>';
+  return t;
+}
+async function openExport(){
+  if (vxJob) return;
+  if (typeof recActive === 'function' && recActive()){ toast('Rota kaydı sürerken video dışa aktarılamaz'); return; }
+  const [vf, vl] = visRange();
+  if (vf < 0 || vf === vl){ toast(S.stops.length < 2 ? 'Video için en az iki durak gerekli' : 'Video için en az iki görünür durak gerekli'); return; }
+  $('settings').open = false;
+  const screenOk = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.MediaRecorder);
+  const P = vxPrefs;
+  const body = `<p>Animasyon görünmez bir tuvale kare kare çizilip doğrudan video dosyasına dönüşür. Ekranı kaydetmen gerekmez.</p>
+    <div class="dlg-seg">${Object.entries(VX_Q).map(([v, Q]) => `<label><input type="radio" name="q" value="${v}" ${v === P.q ? 'checked' : ''}><span><b>${Q.ad}</b> <small class="vx-sub">${Q.sub}</small></span></label>`).join('')}</div>
+    <div class="dlg-grid"><label>Kadraj <select name="r">${Object.entries(VX_R).map(([v, R0]) => `<option value="${v}" ${v === P.r ? 'selected' : ''}>${R0.ad}</option>`).join('')}</select></label>
+    <label>Kare hızı <select name="fps"><option value="30" ${P.fps !== 60 ? 'selected' : ''}>30 fps</option><option value="60" ${P.fps === 60 ? 'selected' : ''}>60 fps</option></select></label></div>
+    <p class="hint" id="vxEst"></p><p class="hint">Videolardaki ses bu sürümde eklenmiyor.</p>`;
+  const buttons = [...(screenOk ? [{label:'Ekran kaydı', value:'screen', left:true}] : []), {label:'Vazgeç', value:null}, {label:'Dışa aktar', value:'go', primary:true}];
+  const res = await askDialog({title:'Videoyu dışa aktar', body, buttons, onOpen:w => {
+    const read = () => { const f = {}; w.querySelectorAll('[name]').forEach(x => { if (x.type !== 'radio' || x.checked) f[x.name] = x.value; }); return f; };
+    const upd = () => { const e = w.querySelector('#vxEst'); if (e) e.innerHTML = vxEstText(read()); };
+    w.querySelectorAll('[name]').forEach(x => x.addEventListener('change', upd)); upd();
+  }});
+  if (!res || !res.k) return;
+  if (res.k === 'screen'){ startRecording(); return; }
+  vxPrefs = {q:res.form.q || '720', r:res.form.r || 'r916', fps:+res.form.fps === 60 ? 60 : 30};
+  try { localStorage.setItem('rotam-export', JSON.stringify(vxPrefs)); } catch(e){}
+  return runExport(vxPrefs);
+}
+async function runExport(p){
+  const w = $('dlg'); w.hidden = false; w.onclick = null;
+  w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">Video hazırlanıyor</h3>
+    <p id="vxMsg">Harita ve medya yükleniyor…</p><div class="vx-bar"><i id="vxBar"></i></div>
+    <p class="hint" id="vxSub">Bitene kadar bu sekmede kal, ekran açık kalsın.</p><div class="dlg-a"><button class="btn-s" id="vxCancel">İptal</button></div></div>`;
+  let lock = null; try { if ('wakeLock' in navigator) lock = await navigator.wakeLock.request('screen'); } catch(e){}
+  $('vxCancel').onclick = () => { if (vxJob){ vxJob.cancelled = true; $('vxMsg').textContent = 'İptal ediliyor…'; } };
+  document.body.classList.add('exporting');
+  let out = null, err = null;
+  try {
+    out = await exportVideo({...p, onProgress:pr => {
+      const bar = $('vxBar'), msg = $('vxMsg'); if (!bar || !msg) return;
+      bar.style.width = (pr.f * 100).toFixed(1) + '%';
+      const left = pr.f > .03 ? pr.elapsed / pr.f * (1 - pr.f) : 0;
+      msg.textContent = `%${Math.round(pr.f * 100)} · ${fmtClock(pr.vt)} video${left ? ` · kalan ~${fmtClock(left)}` : ''}`;
+      if (pr.realtime) $('vxSub').textContent = 'Bu tarayıcıda video gerçek zamanlı kaydediliyor; sekmeyi değiştirme.';
+    }});
+  } catch(e){ err = e; }
+  document.body.classList.remove('exporting');
+  try { if (lock) lock.release(); } catch(e){}
+  if (err){
+    w.hidden = true; w.innerHTML = '';
+    const m = String(err && err.message || err);
+    toast(m === 'cancel' ? 'Dışa aktarma iptal edildi'
+      : m === 'tiles' ? 'Harita karoları yüklenemedi. İnternetini kontrol et ya da başka harita görünümü seç.'
+      : m === 'nocodec' ? 'Bu tarayıcı video üretemiyor. Güncel Chrome, Edge ya da Safari kullan.'
+      : m === 'lib' ? 'Video kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.'
+      : m === 'stops' ? 'Video için en az iki görünür durak gerekli'
+      : 'Video oluşturulamadı: ' + m);
+    return null;
+  }
+  vxDone(out);
+  return out;
+}
+function vxDone(out){
+  const w = $('dlg'), name = `${slug(S.title)}-${VX_Q[out.q].tag}.${out.ext}`;
+  const url = URL.createObjectURL(out.blob), mb = out.blob.size / 1e6;
+  const file = window.File ? new File([out.blob], name, {type:out.blob.type}) : null;
+  const canShare = !!(file && navigator.canShare && navigator.share && (() => { try { return navigator.canShare({files:[file]}); } catch(e){ return false; } })());
+  const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+  const auto = !isMobile();
+  if (auto) download();
+  w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Video indirildi' : 'Video hazır'}</h3>
+    <p><b>${esc(name)}</b><br>${out.W}×${out.H} · ${out.fps} fps · ${fmtClock(out.ms)} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB</p>
+    ${out.mode === 'mr' ? '<p class="hint">Bu tarayıcı hızlı kodlamayı desteklemediği için video gerçek zamanlı kaydedildi.</p>' : ''}
+    <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
+  const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } };
+  document.addEventListener('keydown', key, true);
+  w.onclick = e => {
+    const b = e.target.closest('[data-a]');
+    if (!b){ if (e.target === w) close(); return; }
+    if (b.dataset.a === 'dl') download();
+    else if (b.dataset.a === 'share') navigator.share({files:[file], title:S.title || 'Rotam'}).catch(() => {});
+    else close();
+  };
+  toast(`Video hazır (.${out.ext})`);
+}
+$('recBtn').onclick = () => rec ? cancelRecording() : openExport();
 
 /* ---------- Canlı rota kaydı: GPS izi, otomatik durak bulma, GPX ---------- */
 const REC_KEY = 'rotam-rec', RULE_KEY = 'rotam-rec-rule';
@@ -2136,7 +2980,7 @@ async function nameStops(trip, list){
 function askDialog({title, body = '', buttons, onOpen}){
   return new Promise(res => {
     const w = $('dlg'); w.hidden = false;
-    w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${title}</h3><div class="dlg-b">${body}</div><div class="dlg-a">${buttons.map((b, k) => `<button class="${b.primary ? 'btn-p' : b.danger ? 'btn-d' : 'btn-s'}" data-k="${k}">${b.label}</button>`).join('')}</div></div>`;
+    w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${title}</h3><div class="dlg-b">${body}</div><div class="dlg-a">${buttons.map((b, k) => `<button class="${b.primary ? 'btn-p' : b.danger ? 'btn-d' : b.left ? 'btn-l' : 'btn-s'}" data-k="${k}">${b.label}</button>`).join('')}</div></div>`;
     const done = v => { w.hidden = true; w.onclick = null; document.removeEventListener('keydown', key, true); res(v); };
     const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); done(null); } };
     document.addEventListener('keydown', key, true);
@@ -2342,7 +3186,7 @@ $('gpxFile').onchange = async e => {
   beginWatch();
   if (r.k === 'end') finishTracking();
 })();
-window.__rotam = {detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode};
+window.__rotam = {detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate};
 
 /* ---------- Geziler, dışa/içe aktarma, tema ---------- */
 function openTrip(t){

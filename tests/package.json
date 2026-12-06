@@ -3,10 +3,11 @@
   "private": true,
   "description": "Rotam (index.html) için jsdom duman testleri",
   "scripts": {
-    "test": "node testA.js && node testB.js && node testC.js",
+    "test": "node testA.js && node testB.js && node testC.js && node testD.js",
     "test:player": "node testA.js",
     "test:media": "node testB.js",
-    "test:tracking": "node testC.js"
+    "test:tracking": "node testC.js",
+    "test:export": "node testD.js"
   },
   "dependencies": {
     "fake-indexeddb": "^6.2.9",
