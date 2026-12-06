@@ -1872,8 +1872,8 @@ async function playMedia(stopIdx, opts = {}){
     cards.push(card);
     const media = ph.firstChild;
     if (it.type !== 'video'){
-      if (!reduce){ const dx = rnd(-3, 3), dy = rnd(-3, 3), inward = Math.random() < .7;
-        anim8(media, [{transform:`scale(${inward ? 1.02 : 1.14}) translate(0%, 0%)`}, {transform:`scale(${inward ? 1.14 : 1.02}) translate(${dx.toFixed(1)}%, ${dy.toFixed(1)}%)`}], {duration:photoMs + 900, easing:'linear', fill:'forwards'}); }
+      if (!reduce){ const dx = rnd(-2.5, 2.5), dy = rnd(-2.5, 2.5), inward = Math.random() < .7;
+        anim8(media, [{transform:`scale(${inward ? 1.06 : 1.16}) translate(0%, 0%)`}, {transform:`scale(${inward ? 1.16 : 1.06}) translate(${dx.toFixed(1)}%, ${dy.toFixed(1)}%)`}], {duration:photoMs + 900, easing:'linear', fill:'forwards'}); }
       await sleep(photoMs);
     } else {
       const v = media, vb = ph.querySelector('.vbar');
