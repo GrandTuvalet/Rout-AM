@@ -281,15 +281,29 @@ details.settings[open] summary{background:var(--fill-2);color:var(--ink)}
 .scrim{position:absolute;inset:0;background:rgb(8 10 14 / .32);-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2);opacity:0;transition:opacity .45s ease}
 .mediastage.on .scrim{opacity:1}
 .mediastage.collapsing .scrim{opacity:0}
-.mcard{position:relative;max-width:86%;max-height:82%;display:grid;grid-template-rows:minmax(0,1fr) auto;border-radius:24px;overflow:hidden;background:rgb(18 20 24 / .6);border:1px solid rgb(255 255 255 / .14);box-shadow:0 30px 80px rgb(0 0 0 / .45);opacity:0;transform:translateY(14px) scale(.97);transition:transform .55s cubic-bezier(.2,.9,.2,1),opacity .35s ease;transform-origin:center}
-.mediastage.on .mcard{opacity:1;transform:none}
-.mbox{min-height:0;display:grid;place-items:center;background:#000}
-.mbox img,.mbox video{display:block;max-width:100%;max-height:calc(82vh - 64px);object-fit:contain}
-body.present .mbox img,body.present .mbox video{max-height:68vh}
-.mcap{display:flex;align-items:baseline;gap:10px;padding:11px 16px 13px;color:#fff}
-.mcap .n{font:600 11px var(--mono);color:#ffffff99}
-.mcap .t{font:800 19px/1.1 var(--display);font-stretch:115%;min-width:0}
-.mcap .c{margin-left:auto;font:600 11px var(--mono);color:#ffffff80}
+.mdeck{position:absolute;inset:0;display:grid;place-items:center;container-type:size;overflow:hidden}
+.mc{grid-area:1 / 1;position:relative;will-change:transform;transform-origin:50% 50%}
+.mc .ph{position:relative;overflow:hidden;background:#0d0e10;display:grid;place-items:center}
+.mc .ph img,.mc .ph video{display:block;max-width:min(78vw,560px);max-height:min(58vh,620px);max-width:min(78cqw,560px);max-height:min(60cqh,620px);object-fit:contain;transform-origin:50% 50%}
+.mc .vbar{position:absolute;left:0;bottom:0;height:3px;width:0;background:#fff;opacity:.85}
+.mc .cap{display:flex;align-items:baseline;gap:10px;min-width:0}
+.mc .cap .n{font:600 11px var(--mono);flex:none}
+.mc .cap .t{font:800 18px/1.1 var(--display);font-stretch:112%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc .cap .c{margin-left:auto;font:600 10.5px var(--mono);flex:none;white-space:nowrap}
+/* Polaroid */
+.mediastage[data-style="polaroid"] .mc{background:#f6f5f1;padding:10px 10px 0;border-radius:5px;box-shadow:0 34px 80px rgb(0 0 0 / .42),0 2px 8px rgb(0 0 0 / .18)}
+.mediastage[data-style="polaroid"] .mc .ph{border-radius:2px}
+.mediastage[data-style="polaroid"] .mc .cap{padding:11px 4px 14px;color:#1b1c1f}
+.mediastage[data-style="polaroid"] .mc .cap .n,.mediastage[data-style="polaroid"] .mc .cap .c{color:#8d9096}
+/* Sinema */
+.mediastage[data-style="cinema"] .scrim{display:none}
+.mediastage[data-style="cinema"] .mc{position:absolute;inset:0;background:#000}
+.mediastage[data-style="cinema"] .mc .ph{position:absolute;inset:0}
+.mediastage[data-style="cinema"] .mc .ph img,.mediastage[data-style="cinema"] .mc .ph video{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+.mediastage[data-style="cinema"] .mc .cap{position:absolute;left:0;right:0;bottom:0;padding:72px 22px calc(28px + var(--sab));background:linear-gradient(transparent,rgb(0 0 0 / .62));color:#fff}
+.mediastage[data-style="cinema"] .mc .cap .t{font-size:clamp(20px,5.2cqw,34px);white-space:normal}
+.mediastage[data-style="cinema"] .mc .cap .n,.mediastage[data-style="cinema"] .mc .cap .c{color:#ffffffb3}
+.mediastage[data-style="cinema"] .mc .vbar{bottom:0;height:2px}
 
 /* Harita işaretleri */
 .pin{position:relative;width:24px;height:24px;border-radius:50%;background:var(--glass-strong);color:var(--ink);border:1.5px solid var(--ink);display:grid;place-items:center;font:600 9.5px var(--mono);box-shadow:0 3px 10px rgb(0 0 0 / .18)}
@@ -411,7 +425,6 @@ body.recording .recdot{display:block}
   .legend{display:none}
   body.sheet-full .player,body.sheet-full .caption,body.sheet-full .banner{opacity:0;pointer-events:none}
   body.present{--player-b:calc(16px + var(--sab))}
-  .mcard{max-width:94%}
 }
 @media (max-width:760px){
   body.anim-on .player .idle-only{display:none!important}
@@ -468,7 +481,7 @@ body.recording .recdot{display:block}
     <div id="map" data-look="sade" aria-label="Rota haritası"></div>
     <div class="caption glass" id="caption" hidden><div class="k"><i></i><span id="capK"></span></div><div class="v" id="capV"></div><div class="s" id="capS"></div></div>
     <div class="banner" id="banner" hidden></div>
-    <div class="mediastage" id="mediastage" aria-live="polite"><div class="scrim"></div><div class="mcard" id="mcard"><div class="mbox" id="mbox"></div><div class="mcap"><span class="n" id="mN"></span><span class="t" id="mT"></span><span class="c" id="mC"></span></div></div></div>
+    <div class="mediastage" id="mediastage" data-style="polaroid" aria-live="polite"><div class="scrim"></div><div class="mdeck" id="mdeck"></div></div>
     <div class="titlecard"><div class="glass" id="titleCard"></div></div>
     <div class="recdot" aria-hidden="true"></div>
     <div class="player glass" id="player">
@@ -487,6 +500,7 @@ body.recording .recdot{display:block}
           <label>Hareket süresi <span class="v" id="durV">30 sn</span><input type="range" id="dur" min="10" max="120" value="30"></label>
           <label>Fotoğraf başına <select id="photoSec"><option value="2">2 sn</option><option value="3" selected>3 sn</option><option value="4">4 sn</option><option value="6">6 sn</option></select></label>
           <label>Video en fazla <select id="vidMax"><option value="8">8 sn</option><option value="15" selected>15 sn</option><option value="30">30 sn</option><option value="999">Sonuna kadar</option></select></label>
+          <label>Medya stili <select id="mediaStyleSel"><option value="polaroid">Polaroid deste</option><option value="cinema">Sinema</option></select></label>
           <label>Video sesi <input type="checkbox" id="vidSound" checked></label>
           <label>Kamera takip etsin <input type="checkbox" id="follow" checked></label>
           <label>Sunum kadrajı <select id="ratio"><option value="r916" selected>9:16 Reels</option><option value="r45">4:5 Gönderi</option><option value="r169">16:9 YouTube</option><option value="full">Tam ekran</option></select></label>
@@ -1696,68 +1710,154 @@ async function previewMedia(i){
   stage.classList.add('interactive');
   const skip = () => { if (skipFn) skipFn(); };
   stage.addEventListener('click', skip);
-  await playMedia(i, {preview:true});
+  await playMedia(i, {preview:true, fromBubble:true});
   stage.removeEventListener('click', skip);
   stage.classList.remove('interactive');
   previewing = false;
 }
 let skipFn = null;
+/* ---------- Medya sahnesi ----------
+   Polaroid: kart durağın içinden fırlar, hafif eğik durur; yeni kart gelince eskiler arkada deste olur;
+   fotoğraflar yavaşça yakınlaşıp kayar (Ken Burns); sonunda deste durağın baloncuğuna küçülür.
+   Sinema: medya durağın üzerinden açılan bir daireyle tam ekran olur, sonunda daire baloncuğa kapanır. */
+let mediaStyle = 'polaroid';
+try { mediaStyle = localStorage.getItem('rotam-media-style') || 'polaroid'; } catch(e){}
+const rnd = (a, b) => a + Math.random() * (b - a);
+function mediaNode(it, u, alt){
+  if (it.type === 'video'){
+    const v = document.createElement('video');
+    v.src = u; v.playsInline = true; v.setAttribute('playsinline', ''); v.muted = !$('vidSound').checked; v.preload = 'auto';
+    return v;
+  }
+  const img = new Image(); img.src = u; img.alt = alt; img.decoding = 'async';
+  return img;
+}
+function mediaReady(el, ms = 2500){
+  return new Promise(res => {
+    let done = false; const fin = () => { if (!done){ done = true; res(); } };
+    if (el.tagName === 'IMG'){
+      if (el.complete && el.naturalWidth) fin();
+      else if (el.decode) el.decode().then(fin, fin);
+      else { el.onload = fin; el.onerror = fin; }
+    } else { el.onloadeddata = fin; el.onerror = fin; }
+    setTimeout(fin, ms);
+  });
+}
+function anim8(el, frames, opts){
+  try { const a = el.animate(frames, opts); return a && a.finished ? a.finished.catch(() => {}) : Promise.resolve(); }
+  catch(e){ return Promise.resolve(); }
+}
 async function playMedia(stopIdx, opts = {}){
   const st = S.stops[stopIdx], items = st.media.slice();
   let cancelled = false, wake = null;
   mediaCancel = () => { cancelled = true; if (wake) wake(); };
   skipFn = () => { if (wake) wake(); };
   const sleep = ms => new Promise(r => { wake = r; setTimeout(r, ms); });
-  const stage = $('mediastage'), box = $('mbox'), card = $('mcard');
+  const stage = $('mediastage'), deck = $('mdeck');
+  const style = mediaStyle === 'cinema' ? 'cinema' : 'polaroid';
+  stage.dataset.style = style;
+  const reduce = RM();
   const n = visNums()[stopIdx];
-  $('mN').textContent = n ? pad2(n) : '··'; $('mT').textContent = st.name;
   const photoMs = +$('photoSec').value * 1000, vidMax = +$('vidMax').value * 1000;
+  const fr = $('frame').getBoundingClientRect(), W = fr.width, H = fr.height;
+  const pinPt = map.latLngToContainerPoint([st.lat, st.lng]);
+  const origin = opts.fromBubble ? L.point(pinPt.x + BUB_OFF[0], pinPt.y + BUB_OFF[1]) : pinPt;
+  const far = Math.ceil(Math.hypot(Math.max(origin.x, W - origin.x), Math.max(origin.y, H - origin.y))) + 20;
+  deck.innerHTML = '';
+  stage.classList.add('on');
+  const cards = [];
   for (let k = 0; k < items.length && !cancelled; k++){
     const it = items[k], u = await mediaURL(it.id);
-    if (!u) continue;
-    $('mC').textContent = (items.length > 1 ? `${k+1} / ${items.length}` : '') + (opts.preview ? (items.length > 1 ? ' · dokun: sonraki' : ' · dokun: kapat') : '');
-    box.innerHTML = '';
-    if (it.type === 'video'){
-      const v = Object.assign(document.createElement('video'), {src:u, playsInline:true, muted:!$('vidSound').checked, autoplay:true});
-      v.setAttribute('playsinline', '');
-      box.appendChild(v); stage.classList.add('on');
+    if (!u || cancelled) continue;
+    const el = mediaNode(it, u, st.name);
+    const card = document.createElement('div');
+    card.className = 'mc';
+    const count = items.length > 1 ? `${k + 1} / ${items.length}` : '';
+    const hint = opts.preview ? (k < items.length - 1 ? 'dokun: sonraki' : 'dokun: kapat') : '';
+    card.innerHTML = `<div class="ph"></div><div class="cap"><span class="n">${n ? pad2(n) : '··'}</span><span class="t">${esc(st.name)}</span><span class="c">${[count, hint].filter(Boolean).join(' · ')}</span></div>`;
+    const ph = card.querySelector('.ph'); ph.appendChild(el);
+    if (it.type === 'video'){ const vb = document.createElement('i'); vb.className = 'vbar'; ph.appendChild(vb); }
+    card.style.visibility = 'hidden';
+    deck.appendChild(card);
+    await mediaReady(el);
+    if (cancelled){ card.remove(); break; }
+    const rot = style === 'polaroid' ? rnd(-3.2, 3.2) : 0;
+    const rest = `translate(0px, 0px) rotate(${rot.toFixed(2)}deg) scale(1)`;
+    card.dataset.rot = rot;
+    card.style.transform = rest;
+    card.style.visibility = '';
+    if (!reduce){
+      if (style === 'cinema'){
+        if (k === 0) anim8(card, [{clipPath:`circle(0px at ${origin.x}px ${origin.y}px)`}, {clipPath:`circle(${far}px at ${origin.x}px ${origin.y}px)`}], {duration:780, easing:'cubic-bezier(.65,0,.35,1)'});
+        else anim8(card, [{opacity:0}, {opacity:1}], {duration:520, easing:'ease-out'});
+      } else {
+        const big = Math.max(card.offsetWidth, card.offsetHeight) || 300;
+        const from = k === 0
+          ? `translate(${(origin.x - W / 2).toFixed(1)}px, ${(origin.y - H / 2).toFixed(1)}px) rotate(${(rot - 14).toFixed(1)}deg) scale(${Math.max(.04, 34 / big).toFixed(3)})`
+          : `translate(${(W * .62).toFixed(0)}px, ${rnd(-40, 20).toFixed(0)}px) rotate(${(rot + 16).toFixed(1)}deg) scale(.96)`;
+        anim8(card, [{transform:from, opacity:k === 0 ? .5 : 0}, {transform:rest, opacity:1}], {duration:k === 0 ? 760 : 580, easing:'cubic-bezier(.2,.9,.25,1.14)'});
+      }
+    }
+    /* Eski kartlar: polaroidde arkada deste olur, sinemada söner */
+    cards.forEach((c, j) => {
+      const depth = cards.length - j;
+      if (style === 'cinema'){ c.style.transition = 'opacity .55s'; c.style.opacity = '0'; setTimeout(() => c.remove(), 650); return; }
+      const side = j % 2 ? 1 : -1, r0 = +c.dataset.rot || 0;
+      c.style.transition = 'transform .62s cubic-bezier(.2,.8,.2,1), filter .62s, opacity .62s';
+      c.style.transform = `translate(${side * depth * 18}px, ${-depth * 12}px) rotate(${(r0 + side * (4 + depth * 3)).toFixed(1)}deg) scale(${(1 - depth * .06).toFixed(2)})`;
+      c.style.filter = `brightness(${(1 - depth * .2).toFixed(2)})`;
+      if (depth > 2){ c.style.opacity = '0'; setTimeout(() => c.remove(), 700); }
+    });
+    cards.push(card);
+    const media = ph.firstChild;
+    if (it.type !== 'video'){
+      if (!reduce){ const dx = rnd(-3, 3), dy = rnd(-3, 3), inward = Math.random() < .7;
+        anim8(media, [{transform:`scale(${inward ? 1.02 : 1.14}) translate(0%, 0%)`}, {transform:`scale(${inward ? 1.14 : 1.02}) translate(${dx.toFixed(1)}%, ${dy.toFixed(1)}%)`}], {duration:photoMs + 900, easing:'linear', fill:'forwards'}); }
+      await sleep(photoMs);
+    } else {
+      const v = media, vb = ph.querySelector('.vbar');
       await new Promise(res => {
-        let done = false; const end = () => { if (!done){ done = true; res(); } };
+        let fin = false; const end = () => { if (!fin){ fin = true; res(); } };
         wake = end; v.onended = end; v.onerror = end;
         setTimeout(end, vidMax);
+        v.ontimeupdate = () => { if (vb && v.duration) vb.style.width = Math.min(100, v.currentTime / Math.min(v.duration, vidMax / 1000) * 100) + '%'; };
         const tryPlay = () => { try { const pr = v.play(); return pr && pr.catch ? pr : Promise.resolve(); } catch(err){ return Promise.reject(err); } };
         tryPlay().catch(() => { v.muted = true; tryPlay().catch(end); });
       });
-      v.pause();
-    } else {
-      const img = new Image(); img.src = u; img.alt = st.name;
-      try { await img.decode(); } catch(e){}
-      box.appendChild(img); stage.classList.add('on');
-      await sleep(photoMs);
+      try { v.pause(); } catch(e){}
     }
-    if (k < items.length - 1 && !cancelled){ stage.classList.remove('on'); await sleep(300); }
   }
   const done = !cancelled;
-  if (done && opts.collapseTo && stage.classList.contains('on') && !RM()){
-    /* Kart, durağın yanındaki baloncuğa doğru küçülür */
-    const fr = $('frame').getBoundingClientRect(), cr = card.getBoundingClientRect();
-    const tp = map.latLngToContainerPoint(opts.collapseTo);
-    const dx = tp.x + BUB_OFF[0] - (cr.left - fr.left + cr.width / 2), dy = tp.y + BUB_OFF[1] - (cr.top - fr.top + cr.height / 2);
-    const sc = Math.max(.04, 46 / Math.max(cr.width, cr.height));
-    stage.classList.add('collapsing');
-    card.style.transition = 'transform .62s cubic-bezier(.65,0,.25,1), opacity .2s linear .45s, border-radius .62s';
-    card.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${sc.toFixed(3)})`;
-    card.style.opacity = '0';
-    await sleep(640);
+  const live = cards.filter(c => c.isConnected && c.style.opacity !== '0');
+  if (done && live.length && !reduce){
+    if (opts.collapseTo){
+      const tp = map.latLngToContainerPoint(opts.collapseTo), tx = tp.x + BUB_OFF[0], ty = tp.y + BUB_OFF[1];
+      stage.classList.add('collapsing');
+      if (style === 'cinema'){
+        const top = live[live.length - 1];
+        await anim8(top, [{clipPath:`circle(${far + 200}px at ${tx}px ${ty}px)`}, {clipPath:`circle(23px at ${tx}px ${ty}px)`}], {duration:720, easing:'cubic-bezier(.65,0,.35,1)', fill:'forwards'});
+      } else {
+        const ps = live.map((c, j) => {
+          const big = Math.max(c.offsetWidth, c.offsetHeight) || 300;
+          return anim8(c, [{transform:c.style.transform || 'none', opacity:1, filter:c.style.filter || 'none'},
+            {transform:`translate(${(tx - W / 2).toFixed(1)}px, ${(ty - H / 2).toFixed(1)}px) rotate(0deg) scale(${Math.max(.04, 46 / big).toFixed(3)})`, opacity:j === live.length - 1 ? .9 : 0, filter:'none'}],
+            {duration:660, delay:(live.length - 1 - j) * 40, easing:'cubic-bezier(.65,0,.25,1)', fill:'forwards'});
+        });
+        await Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, 900))]);
+      }
+    } else {
+      live.forEach(c => anim8(c, [{opacity:1}, {opacity:0}], {duration:280, fill:'forwards'}));
+      await sleep(300);
+    }
   }
   stage.classList.remove('on', 'collapsing');
-  await sleep(cancelled ? 0 : (opts.collapseTo ? 80 : 420));
-  card.style.transition = 'none'; card.style.transform = ''; card.style.opacity = '';
-  void card.offsetWidth; card.style.transition = '';
-  box.innerHTML = ''; mediaCancel = null; skipFn = null;
+  await sleep(cancelled ? 0 : 140);
+  deck.innerHTML = ''; mediaCancel = null; skipFn = null;
   return done;
 }
 
+$('mediaStyleSel').value = mediaStyle === 'cinema' ? 'cinema' : 'polaroid';
+$('mediaStyleSel').onchange = e => { mediaStyle = e.target.value; try { localStorage.setItem('rotam-media-style', mediaStyle); } catch(err){} };
 /* ---------- Sunum ---------- */
 const presenting = () => document.body.classList.contains('present');
 function present(on){
