@@ -231,6 +231,9 @@ body.dragging-list{-webkit-user-select:none;user-select:none}
 .chip{border:1px solid var(--hair);background:transparent;border-radius:999px;height:32px;padding:0 13px;font:600 12px var(--body);white-space:nowrap;display:flex;align-items:center;flex:none;color:var(--ink-2);cursor:pointer}
 .chip:hover{border-color:var(--ink);color:var(--ink)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.cloudchip .cdot{display:none;width:7px;height:7px;border-radius:50%;background:#2fa36b;margin-right:6px}
+.cloudchip.on .cdot{display:block}.cloudchip.busy .cdot{background:#e0a32e}.cloudchip.err .cdot{background:#d9534f}
+.dlg input.dlg-in{width:100%;box-sizing:border-box;height:40px;border:1px solid var(--hair);border-radius:12px;padding:0 12px;font:500 15px var(--body);background:transparent;color:var(--ink);margin:6px 0 10px}
 
 /* ---------- Üst katmanlar ---------- */
 .caption{position:absolute;left:calc(var(--vis-left) + 16px);top:calc(var(--sat) + 16px);z-index:900;border-radius:20px;padding:12px 16px 13px;max-width:min(380px,calc(100% - var(--vis-left) - 120px));transition:opacity .3s}
@@ -522,6 +525,7 @@ body.recording .recdot{display:block}
   <div id="list"></div>
   <div class="foot">
     <button class="chip" id="clickAdd" aria-pressed="false">Haritadan ekle</button>
+    <button class="chip cloudchip" id="cloudBtn" aria-label="Hesap ve bulut kayıt"><span class="cdot"></span><span id="cloudTxt">Giriş yap</span></button>
     <button class="chip" id="exportBtn">Dışa aktar</button>
     <label class="chip" for="importFile">İçe aktar<input id="importFile" type="file" accept=".json,application/json" hidden></label>
     <button class="chip" id="sampleBtn">Venedik örneği</button>
@@ -647,6 +651,7 @@ try { DB = JSON.parse(localStorage.getItem(KEY)); } catch(e) {}
 if (!DB || !Array.isArray(DB.trips) || !DB.trips.length){
   let old = null; try { old = JSON.parse(localStorage.getItem('venedik-rotasi-v1')); } catch(e) {}
   const first = old && Array.isArray(old.stops) ? old : sampleTrip();
+  if (first !== old) first.auto = true;   /* ilk açılışta kendiliğinden gelen örnek: değiştirilmedikçe buluta gönderilmez */
   first.id = first.id || newId('t');
   DB = {current:first.id, trips:[first]};
 }
@@ -684,9 +689,25 @@ function normalize(t = S){
   t.segs = t.stops.slice(0, Math.max(0, n - 1)).map(s => s.out);
 }
 normalize();
+/* Bulut eşitlemesi için her gezinin içerik imzası: hesaplanan yol (geom/dist/min) ve geçici alanlar hariç.
+   İmza değişince updatedAt damgalanır ve gezi "kirli" sayılır. */
+const SIG_SKIP = new Set(['loading', 'segs', 'warn', 'geom', 'dist', 'min', 'updatedAt', 'auto']);
+const tripSig = t => JSON.stringify(t, (k, v) => SIG_SKIP.has(k) ? undefined : v);
+const SIGS = new Map(), DIRTY = new Set();
+DB.tomb = DB.tomb && typeof DB.tomb === 'object' ? DB.tomb : {};
+DB.trips.forEach(t => SIGS.set(t.id, tripSig(t)));
+function stampTrips(){
+  DB.trips.forEach(t => {
+    const g = tripSig(t), old = SIGS.get(t.id);
+    if (old !== g){ SIGS.set(t.id, g); if (old !== undefined) delete t.auto; t.updatedAt = Date.now(); if (!t.auto) DIRTY.add(t.id); }
+    else if (!t.updatedAt && !t.auto){ t.updatedAt = Date.now(); DIRTY.add(t.id); }
+  });
+}
 function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => {
+  stampTrips();
   try { DB.current = S.id; localStorage.setItem(KEY, JSON.stringify(DB, (k, v) => k === 'loading' || k === 'segs' || k === 'warn' ? undefined : v)); }
   catch(e){ toast('Tarayıcı depolaması dolu ya da kapalı. Rotanı dışa aktararak sakla.'); }
+  if (typeof cloudAfterSave === 'function') cloudAfterSave();
 }, 300); }
 
 const IDB = {
@@ -714,10 +735,16 @@ const IDB = {
 const urlCache = new Map();
 async function mediaURL(id){
   if (urlCache.has(id)) return urlCache.get(id);
-  try { const b = await IDB.get(id); if (!b) return null; const u = URL.createObjectURL(b); urlCache.set(id, u); return u; }
+  try { const b = await mediaBlob(id); if (!b) return null; const u = URL.createObjectURL(b); urlCache.set(id, u); return u; }
   catch(e){ return null; }
 }
-function dropMedia(list){ (list || []).forEach(m => { IDB.del(m.id); const u = urlCache.get(m.id); if (u){ URL.revokeObjectURL(u); urlCache.delete(m.id); } }); }
+/* Medya önce yerelden; yoksa ve giriş yapılmışsa buluttan indirilip yerele yazılır */
+async function mediaBlob(id){
+  let b = null; try { b = await IDB.get(id); } catch(e){}
+  if (!b && typeof cloudMedia === 'function') b = await cloudMedia(id);
+  return b || null;
+}
+function dropMedia(list){ if (typeof cloudDropMedia === 'function') cloudDropMedia(list); (list || []).forEach(m => { IDB.del(m.id); const u = urlCache.get(m.id); if (u){ URL.revokeObjectURL(u); urlCache.delete(m.id); } }); }
 
 /* ---------- Harita ---------- */
 const map = L.map('map', {zoomControl:false, attributionControl:false, tapHold:true, zoomSnap:0.25, wheelPxPerZoomLevel:90}).setView([45.4365, 12.33], 14);
@@ -2183,7 +2210,7 @@ function vxSeek(v, sec){
 async function vxMediaPrep(i, X){
   const st = S.stops[i], items = [], maxPx = Math.max(X.W, X.H) * 1.2, vidMax = +$('vidMax').value * 1000, photoMs = +$('photoSec').value * 1000;
   for (const it of st.media){
-    let blob = null; try { blob = await IDB.get(it.id); } catch(e){}
+    const blob = await mediaBlob(it.id);
     if (!blob) continue;
     if (it.type === 'video'){
       const u = URL.createObjectURL(blob), v = document.createElement('video');
@@ -3282,7 +3309,7 @@ $('gpxFile').onchange = async e => {
   beginWatch();
   if (r.k === 'end') finishTracking();
 })();
-window.__rotam = {detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate};
+window.__rotam = {mediaBlob, detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate};
 
 /* ---------- Geziler, dışa/içe aktarma, tema ---------- */
 function openTrip(t){
@@ -3304,6 +3331,7 @@ $('delTrip').onclick = () => {
   b.classList.remove('armed');
   const name = S.title || 'Adsız gezi';
   S.stops.forEach(s => dropMedia(s.media));
+  if (!S.auto) DB.tomb[S.id] = Date.now(); DIRTY.delete(S.id); SIGS.delete(S.id);
   DB.trips = DB.trips.filter(t => t.id !== S.id); openTrip(DB.trips[0]); toast(`“${name}” silindi`);
 };
 $('exportBtn').onclick = () => {
@@ -3336,6 +3364,196 @@ $('themeBtn').onclick = () => {
   renderAll();
 };
 try { const th = localStorage.getItem('rotam-theme'); if (th) document.documentElement.dataset.theme = th; } catch(e){}
+
+/* ---------- Hesap ve bulut kayıt (Supabase) ----------
+   Uygulama önce yerelde çalışır; giriş isteğe bağlıdır. Giriş yapılınca geziler "trips" tablosuyla birleştirilir
+   (aynı gezide son değişen kazanır, silinenler mezar taşıyla taşınır), medya "media" kovasına <kullanıcı>/<medya-id> olarak yüklenir.
+   Supabase kütüphanesi yalnızca gerektiğinde (oturum varsa ya da giriş penceresi açılınca) yüklenir. */
+const CLOUD = {url:'https://atdvvyyzdfvgjxlbvhak.supabase.co', key:'sb_publishable_zrvSxxU-OHrvS5up7sb6Hw_xpDAtB4a',
+  lib:['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js', 'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'],
+  maxFile:50 * 1024 * 1024};
+const CL = {sb:null, user:null, state:'off', last:0, busy:null, again:false, pushT:null, skipped:new Set(), err:''};
+const cloudTokKey = () => 'sb-' + CLOUD.url.split('//')[1].split('.')[0] + '-auth-token';
+function cloudLib(){
+  if (window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
+  return CLOUD.lib.reduce((p, u) => p.catch(() => new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = u; sc.async = true; sc.dataset.cloud = '1';
+    sc.onload = () => window.supabase && window.supabase.createClient ? res(window.supabase) : rej(new Error('lib'));
+    sc.onerror = () => { sc.remove(); rej(new Error('lib')); };
+    document.head.appendChild(sc);
+  })), Promise.reject(new Error('lib')));
+}
+async function cloudClient(){
+  if (CL.sb) return CL.sb;
+  const lib = await cloudLib();
+  CL.sb = lib.createClient(CLOUD.url, CLOUD.key, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+  CL.sb.auth.onAuthStateChange((ev, session) => {
+    const u = session && session.user || null, was = CL.user && CL.user.id;
+    CL.user = u; cloudUI();
+    if (u && u.id !== was) setTimeout(() => cloudSync(true), 0);   /* geri çağrının içinde Supabase beklenmez */
+  });
+  const {data} = await CL.sb.auth.getSession();
+  if (data && data.session && !CL.user){ CL.user = data.session.user; cloudUI(); cloudSync(true); }
+  return CL.sb;
+}
+function cloudUI(state){
+  if (state) CL.state = state;
+  const b = $('cloudBtn'); if (!b) return;
+  b.classList.toggle('on', !!CL.user); b.classList.toggle('busy', !!CL.user && CL.state === 'busy'); b.classList.toggle('err', !!CL.user && CL.state === 'err');
+  $('cloudTxt').textContent = CL.user ? 'Bulut' : 'Giriş yap';
+  b.title = CL.user ? (CL.state === 'busy' ? 'Eşitleniyor…' : CL.state === 'err' ? 'Eşitlenemedi, sonra tekrar denenecek' : 'Bulutla eşit') : 'Giriş yap, gezilerin bulutta saklansın';
+}
+const cloudRow = t => ({user_id:CL.user.id, id:t.id, title:t.title || '', deleted:false, updated_at:new Date(t.updatedAt || Date.now()).toISOString(),
+  data:JSON.parse(JSON.stringify(t, (k, v) => k === 'loading' || k === 'segs' || k === 'warn' || k === 'auto' ? undefined : v))});
+const cloudTomb = (id, at) => ({user_id:CL.user.id, id, title:'', deleted:true, updated_at:new Date(at).toISOString(), data:{}});
+/* Tam eşitleme: buluttakileri çek, birleştir, farkları gönder, medyayı yükle */
+function cloudSync(full){
+  if (!CL.user || !CL.sb) return Promise.resolve();
+  if (CL.busy){ CL.again = CL.again || (full ? 'full' : true); return CL.busy; }
+  cloudUI('busy');
+  CL.busy = (async () => {
+    stampTrips();
+    if (full) await cloudPull();
+    await cloudPush();
+    await cloudPushMedia();
+    CL.last = Date.now(); CL.err = ''; cloudUI('ok');
+  })().catch(e => { CL.err = String(e && e.message || e); cloudUI('err'); })
+    .finally(() => { CL.busy = null; const a = CL.again; CL.again = false; if (a && CL.user) cloudSync(a === 'full'); });
+  return CL.busy;
+}
+async function cloudPull(){
+  const {data:rows, error} = await CL.sb.from('trips').select('id,title,data,deleted,updated_at');
+  if (error) throw error;
+  const seen = new Set(); let curGone = false, curNew = null;
+  const live = rows.filter(r => !r.deleted).length;
+  if (live) DB.trips.filter(t => t.auto).forEach(t => { if (t.id === S.id) curGone = true; SIGS.delete(t.id); });
+  if (live) DB.trips = DB.trips.filter(t => !t.auto);
+  for (const r of rows){
+    seen.add(r.id);
+    const rt = Date.parse(r.updated_at) || 0, i = DB.trips.findIndex(t => t.id === r.id), L = DB.trips[i], lt = L ? L.updatedAt || 0 : 0, tb = DB.tomb[r.id] || 0;
+    if (r.deleted){
+      if (L && rt >= lt){ L.stops.forEach(s => (s.media || []).forEach(m => IDB.del(m.id))); DB.trips.splice(i, 1); SIGS.delete(r.id); DIRTY.delete(r.id); if (r.id === S.id) curGone = true; }
+      if (L && rt < lt) DIRTY.add(r.id);
+      if (!L || rt >= lt) DB.tomb[r.id] = Math.max(tb, rt);
+      continue;
+    }
+    if (tb && tb >= rt) continue;                       /* bu cihazda daha sonra silindi: mezar taşı gönderilecek */
+    if (!L || rt > lt){
+      const t = r.data && Array.isArray(r.data.stops) ? r.data : null; if (!t) continue;
+      t.id = r.id; t.updatedAt = rt; delete t.auto; normalize(t);
+      if (L) DB.trips[i] = t; else DB.trips.push(t);
+      SIGS.set(t.id, tripSig(t)); DIRTY.delete(t.id); delete DB.tomb[r.id];
+      if (L && L === S) curNew = t;
+    } else if (lt > rt) DIRTY.add(r.id);
+  }
+  DB.trips.forEach(t => { if (!seen.has(t.id) && !t.auto) DIRTY.add(t.id); });
+  CL.tombPush = Object.keys(DB.tomb).filter(id => { const r = rows.find(x => x.id === id); return !r || (!r.deleted && (Date.parse(r.updated_at) || 0) <= DB.tomb[id]); });
+  if (!DB.trips.length){ const t = sampleTrip(); t.auto = true; DB.trips.push(t); SIGS.set(t.id, tripSig(t)); curGone = true; }
+  if (curGone) openTrip(DB.trips[0]);
+  else if (curNew) openTrip(curNew);
+  else { renderTrips(); save(); }
+}
+async function cloudPush(){
+  const list = [...DIRTY].map(id => DB.trips.find(t => t.id === id)).filter(t => t && !t.auto).map(cloudRow);
+  (CL.tombPush || []).forEach(id => list.push(cloudTomb(id, DB.tomb[id])));
+  if (!list.length) return;
+  const sent = list.map(r => r.id);
+  DIRTY.clear();
+  const {error} = await CL.sb.from('trips').upsert(list, {onConflict:'user_id,id'});
+  if (error){ sent.forEach(id => { if (DB.trips.some(t => t.id === id)) DIRTY.add(id); }); throw error; }
+  CL.tombPush = [];
+}
+const cloudUpKey = () => 'rotam-cloud-media:' + CL.user.id;
+function cloudUploaded(){ try { return new Set(JSON.parse(localStorage.getItem(cloudUpKey())) || []); } catch(e){ return new Set(); } }
+function cloudMarkUp(set){ try { localStorage.setItem(cloudUpKey(), JSON.stringify([...set])); } catch(e){} }
+async function cloudPushMedia(){
+  const up = cloudUploaded(), ids = [];
+  DB.trips.forEach(t => { if (!t.auto) t.stops.forEach(s => (s.media || []).forEach(m => { if (!up.has(m.id) && !CL.skipped.has(m.id)) ids.push(m); })); });
+  let big = 0;
+  for (const m of ids){
+    let b = null; try { b = await IDB.get(m.id); } catch(e){}
+    if (!b) continue;
+    if (b.size > CLOUD.maxFile){ CL.skipped.add(m.id); big++; continue; }
+    const {error} = await CL.sb.storage.from('media').upload(CL.user.id + '/' + m.id, b, {upsert:true, contentType:b.type || undefined});
+    if (error) throw error;
+    up.add(m.id); cloudMarkUp(up);
+  }
+  if (big) toast(`${big} dosya 50 MB'tan büyük, sadece bu cihazda kalacak`);
+}
+async function cloudMedia(id){
+  if (!CL.user || !CL.sb) return null;
+  try {
+    const {data, error} = await CL.sb.storage.from('media').download(CL.user.id + '/' + id);
+    if (error || !data) return null;
+    IDB.put(id, data).catch(() => {});
+    const up = cloudUploaded(); up.add(id); cloudMarkUp(up);
+    return data;
+  } catch(e){ return null; }
+}
+function cloudDropMedia(list){
+  if (!CL.user || !CL.sb || !list || !list.length) return;
+  const up = cloudUploaded(); list.forEach(m => up.delete(m.id)); cloudMarkUp(up);
+  CL.sb.storage.from('media').remove(list.map(m => CL.user.id + '/' + m.id)).catch(() => {});
+}
+function cloudAfterSave(){
+  if (!CL.user || (!DIRTY.size && !(CL.tombPush && CL.tombPush.length))) return;
+  clearTimeout(CL.pushT); CL.pushT = setTimeout(() => cloudSync(false), 2500);
+}
+/* Silinen gezinin mezar taşı bir sonraki gönderimde taşınsın */
+const _delTrip = $('delTrip').onclick;
+$('delTrip').onclick = () => {
+  const before = new Set(Object.keys(DB.tomb)); _delTrip();
+  Object.keys(DB.tomb).forEach(id => { if (!before.has(id)) (CL.tombPush = CL.tombPush || []).push(id); });
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && CL.user && Date.now() - CL.last > 60000) cloudSync(true); });
+async function cloudLogin(){
+  let email = '';
+  for (;;){
+    const r = await askDialog({title:'Giriş yap', body:`<p class="hint">Gezilerin ve fotoğrafların bulutta saklanır, başka cihazda da açılır. Şifre yok: e-postana bir kod gelir.</p>
+      <input class="dlg-in" name="email" type="email" inputmode="email" autocomplete="email" placeholder="ornek@eposta.com" value="${esc(email)}">
+      <p class="hint">Giriş yapmadan da Rotam'ı kullanmaya devam edebilirsin; her şey bu cihazda kalır.</p>`,
+      buttons:[{label:'Vazgeç', value:'no'}, {label:'Kod gönder', value:'send', primary:true}],
+      onOpen:w => { const i = w.querySelector('[name=email]'); setTimeout(() => i.focus(), 40); i.onkeydown = e => { if (e.key === 'Enter') w.querySelector('.btn-p').click(); }; }});
+    if (!r || r.k !== 'send') return;
+    email = (r.form.email || '').trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)){ toast('Geçerli bir e-posta yaz'); continue; }
+    try {
+      const sb = await cloudClient();
+      const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo:location.href.split('#')[0].split('?')[0]}});
+      if (error) throw error;
+    } catch(e){ toast(/rate|limit|seconds/i.test(String(e && e.message)) ? 'Çok sık denendi, biraz bekleyip tekrar dene' : 'Kod gönderilemedi. Bağlantını kontrol edip tekrar dene.'); continue; }
+    for (;;){
+      const c = await askDialog({title:'Kodu yaz', body:`<p class="hint"><b>${esc(email)}</b> adresine bir kod gönderdik. E-postadaki bağlantıya bu cihazda dokunarak da girebilirsin.</p>
+        <input class="dlg-in" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">`,
+        buttons:[{label:'Geri', value:'back'}, {label:'Giriş yap', value:'ok', primary:true}],
+        onOpen:w => { const i = w.querySelector('[name=code]'); setTimeout(() => i.focus(), 40); i.onkeydown = e => { if (e.key === 'Enter') w.querySelector('.btn-p').click(); }; }});
+      if (CL.user){ toast('Giriş yapıldı, gezilerin eşitleniyor'); return; }
+      if (!c) return;
+      if (c.k === 'back') break;
+      const token = (c.form.code || '').replace(/\D/g, '');
+      if (token.length < 6){ toast('Kod en az 6 haneli'); continue; }
+      const {data, error} = await CL.sb.auth.verifyOtp({email, token, type:'email'}).catch(e => ({error:e}));
+      if (error || !data || !data.session){ toast('Kod hatalı ya da süresi dolmuş'); continue; }
+      if (!CL.user){ CL.user = data.session.user; cloudUI(); cloudSync(true); }
+      toast('Giriş yapıldı, gezilerin eşitleniyor'); return;
+    }
+  }
+}
+async function cloudAccount(){
+  const when = CL.last ? new Date(CL.last).toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}) : '';
+  const r = await askDialog({title:'Hesabın', body:`<p class="hint"><b>${esc(CL.user.email || '')}</b></p>
+    <p class="hint">${CL.state === 'busy' ? 'Eşitleniyor…' : CL.state === 'err' ? 'Son eşitleme başarısız oldu. Bağlantın gelince tekrar denenir.' : when ? `Son eşitleme ${when}.` : ''}
+    Değişikliklerin birkaç saniye içinde buluta kaydedilir.${CL.skipped.size ? ` ${CL.skipped.size} büyük dosya sadece bu cihazda.` : ''}</p>
+    <p class="hint">Çıkış yapınca geziler bu cihazda kalır.</p>`,
+    buttons:[{label:'Çıkış yap', value:'out', left:true}, {label:'Kapat', value:'close'}, {label:'Şimdi eşitle', value:'sync', primary:true}]});
+  if (!r) return;
+  if (r.k === 'sync'){ await cloudSync(true); toast(CL.state === 'err' ? 'Eşitlenemedi, bağlantını kontrol et' : 'Bulutla eşitlendi'); }
+  if (r.k === 'out'){ await cloudSync(false); try { await CL.sb.auth.signOut(); } catch(e){} CL.user = null; cloudUI('off'); toast('Çıkış yapıldı. Gezilerin bu cihazda duruyor.'); }
+}
+$('cloudBtn').onclick = () => CL.user ? cloudAccount() : cloudLogin();
+cloudUI();
+/* Önceden giriş yapıldıysa ya da e-postadaki bağlantıyla gelindiyse kütüphaneyi hemen yükle */
+try { if (localStorage.getItem(cloudTokKey()) || /access_token=|error_description=|[?&]code=/.test(location.hash + location.search)) cloudClient().catch(() => {}); } catch(e){}
 
 let toastT;
 function toast(msg, action){
