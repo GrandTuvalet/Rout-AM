@@ -781,8 +781,15 @@ function fitPad(){
   return {paddingTopLeft:[16 + $('panel').offsetWidth + 40, 60], paddingBottomRight:[70, 110]};
 }
 function centerOn(ll, z){
-  const off = visOffset(), p = map.project(ll, z).subtract(L.point(off[0], off[1]));
-  map.setView(map.unproject(p, z), z, {animate:false});
+  const off = visOffset(), p = map.project(ll, z).subtract(L.point(off[0], off[1])), c = map.unproject(p, z);
+  /* Animasyonda setView her karede karoları silip baştan yüklüyor (viewprereset), karolar hiç belirmiyordu.
+     Kıstırma yakınlaştırmasının kullandığı yol: görünümü karoları silmeden güncelle. */
+  if (anim && map._loaded && map._move && map._moveEnd && !map._animatingZoom){
+    const zc = map.getZoom() !== z;
+    map._move(c, z)._moveEnd(zc);
+    return;
+  }
+  map.setView(c, z, {animate:false});
 }
 const fitTo = (b, opt = {}) => { if (b.isValid()) map.fitBounds(b, {...fitPad(), maxZoom:17, ...opt}); };
 
