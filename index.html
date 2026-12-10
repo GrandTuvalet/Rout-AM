@@ -745,18 +745,77 @@ const isDark = () => document.documentElement.dataset.theme === 'dark' ||
   (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
 
 const ESRI = 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap';
+const OFM_ATTR = '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+/* vec: OpenFreeMap stil adı (vektör harita, her ölçekte yeniden çizilir); fb: vektör yüklenemezse kullanılacak karo harita */
 const TILE_SOURCES = [
-  {id:'sade', ad:'Sade', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
-  {id:'renk', ad:'Renkli', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
+  {id:'vsade', ad:'Sade (vektör)', vec:'positron', dark:'dark', fb:'sade', attr:OFM_ATTR},
+  {id:'vrenk', ad:'Renkli (vektör)', vec:'liberty', fb:'renk', attr:OFM_ATTR},
+  {id:'sade', ad:'Sade (eski karo)', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
+  {id:'renk', ad:'Renkli (eski karo)', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
   {id:'sat',  ad:'Uydu', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', max:19, attr:'Tiles &copy; Esri, Maxar, Earthstar Geographics'},
   {id:'osm',  ad:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'},
   {id:'topo', ad:'Topografik', url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max:17, sub:'abc', attr:'&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'}
 ];
+const TILE_KEY = 'rotam-tiles2';   /* vektör denemesi: ilk açılışta vektör harita gelsin */
 let tiles, tileIdx = 0, tileErrors = 0, tilePicked = false;
-try { const k = TILE_SOURCES.findIndex(t => t.id === localStorage.getItem('rotam-tiles')); if (k >= 0){ tileIdx = k; tilePicked = true; } } catch(e){}
+try { const k = TILE_SOURCES.findIndex(t => t.id === localStorage.getItem(TILE_KEY)); if (k >= 0){ tileIdx = k; tilePicked = true; } } catch(e){}
+
+/* ---------- Vektör harita (MapLibre GL + OpenFreeMap) ----------
+   Harita resim karosu değil veri olarak gelir; yollar ve yazılar her karede o anki yakınlıkta ve
+   çıktı çözünürlüğünde yeniden çizilir. Böylece ara yakınlıklarda yazılar bulanıklaşmaz, 720p/4K fark etmez. */
+const GL_LIBS = {
+  css:'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css',
+  gl:['https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js', 'https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js'],
+  lf:['https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js', 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js']
+};
+let glFailed = false;
+const glOK = () => !glFailed && !!(window.maplibregl && L.maplibreGL);
+const srcById = id => TILE_SOURCES.find(t => t.id === id);
+const vecStyle = (src, dark) => 'https://tiles.openfreemap.org/styles/' + (dark && src.dark ? src.dark : src.vec);
+/* Leaflet yakınlığı 256 px karoya göre, MapLibre 512 px'e göre: aynı ölçek için bir eksik */
+const glCam = cam => { const ll = map.unproject(cam.p, 0); return {center:[ll.lng, ll.lat], zoom:cam.z - 1}; };
+function glLoad(){
+  if (glOK()) return Promise.resolve();
+  if (glFailed) return Promise.reject(new Error('gl'));
+  if (!glLoad.p){
+    const one = urls => urls.reduce((p, u) => p.catch(() => new Promise((res, rej) => {
+      const sc = document.createElement('script'); sc.src = u; sc.async = false;
+      sc.onload = res; sc.onerror = () => { sc.remove(); rej(new Error('gl')); };
+      document.head.appendChild(sc);
+    })), Promise.reject(new Error('gl')));
+    glLoad.p = Promise.race([(async () => {
+      const cv = document.createElement('canvas');
+      if (!(cv.getContext('webgl2') || cv.getContext('webgl'))) throw new Error('webgl');
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = GL_LIBS.css; document.head.appendChild(css);
+      await one(GL_LIBS.gl); await one(GL_LIBS.lf);
+      if (!glOK()) throw new Error('gl');
+    })(), wait(20000).then(() => { throw new Error('gl'); })]).catch(e => { glFailed = true; glLoad.p = null; throw e; });
+  }
+  return glLoad.p;
+}
+/* Şu an gerçekten kullanılan kaynak: vektör seçili ama kütüphane yoksa yedek karo harita */
+function mapSrc(){ const s = TILE_SOURCES[tileIdx]; return s.vec && !(glOK() && tiles && tiles.getMaplibreMap) ? srcById(s.fb) : s; }
+function glFallback(why){
+  if (glFailed) return; glFailed = true;
+  toast('Vektör harita yüklenemedi, karo haritaya geçildi'); setTiles();
+}
 function setTiles(){
   if (tiles) map.removeLayer(tiles);
-  const src = TILE_SOURCES[tileIdx];
+  tiles = null;
+  const want = TILE_SOURCES[tileIdx];
+  if (want.vec && glOK()){
+    const style = vecStyle(want, isDark());
+    map.getContainer().dataset.look = 'vec';
+    tiles = L.maplibreGL({style, pixelRatio:Math.min(2, window.devicePixelRatio || 1), attributionControl:{customAttribution:want.attr}});
+    tiles._rotStyle = style;
+    tiles.addTo(map);
+    const lay = tiles, gl = lay.getMaplibreMap();
+    gl.on('sourcedata', e => { if (e.tile && LV.on) liveDirty(); });
+    setTimeout(() => { if (tiles === lay && !gl.isStyleLoaded()) glFallback('style'); }, 15000);
+    return;
+  }
+  if (want.vec && !glFailed) glLoad().then(() => { if (TILE_SOURCES[tileIdx] === want) setTiles(); }, () => { if (TILE_SOURCES[tileIdx] === want) toast('Vektör harita açılamadı, karo harita kullanılıyor'); });
+  const src = want.vec ? srcById(want.fb) : want;
   map.getContainer().dataset.look = src.id;
   tileErrors = 0;
   tiles = L.tileLayer(src.url, {maxZoom:20, maxNativeZoom:src.max, subdomains:src.sub || 'abc', attribution:src.attr, keepBuffer:4});
@@ -768,13 +827,15 @@ function setTiles(){
   tiles.on('tileload', () => { tileErrors = 0; });
   tiles.addTo(map);
 }
+/* Tema değişince koyu/açık vektör stili */
+function themeTiles(){ const s = TILE_SOURCES[tileIdx]; if (s.vec && s.dark && tiles && tiles._rotStyle && tiles._rotStyle !== vecStyle(s, isDark())) setTiles(); }
 function syncTileSel(){ const s = $('tileSel'); if (s) s.value = TILE_SOURCES[tileIdx].id; }
 const TileCtl = L.Control.extend({options:{position:'topright'}, onAdd(){
   const d = L.DomUtil.create('div', 'mapctl glass');
   d.innerHTML = `<select id="tileSel" aria-label="Harita görünümü">${TILE_SOURCES.map(t => `<option value="${t.id}">${t.ad}</option>`).join('')}</select>`;
   L.DomEvent.disableClickPropagation(d);
   d.firstChild.onchange = e => { tileIdx = TILE_SOURCES.findIndex(t => t.id === e.target.value); tilePicked = true;
-    try { localStorage.setItem('rotam-tiles', e.target.value); } catch(err){} setTiles(); };
+    try { localStorage.setItem(TILE_KEY, e.target.value); } catch(err){} setTiles(); };
   return d;
 }});
 const LegendCtl = L.Control.extend({options:{position:'topright'}, onAdd(){ const d = L.DomUtil.create('div', 'legend glass'); d.id = 'legend'; L.DomEvent.disableClickPropagation(d); return d; }});
@@ -1037,7 +1098,7 @@ function drawLegend(){
   el.style.display = used.length ? '' : 'none';
   el.innerHTML = used.map(k => `<div><i class="${MODES[k].dashed ? 'd' : ''}" style="--c:${mcol(MODES[k])}"></i>${MODES[k].ad}</div>`).join('');
 }
-function renderAll(){ drawLines(); drawPins(); drawVias(); drawBubbles(); drawLegend(); renderList(); }
+function renderAll(){ themeTiles(); drawLines(); drawPins(); drawVias(); drawBubbles(); drawLegend(); renderList(); }
 
 /* ---------- Panel ---------- */
 const SVG = {
@@ -2207,6 +2268,52 @@ function vxTiles(src, dark, cap){
   return {get, look, stats:() => ({fails, oks}), clear:() => cache.clear()};
 }
 
+/* Vektör harita kaynağı (vxTiles ile aynı arayüz).
+   Ekrandaki oynatma: Leaflet'teki MapLibre haritası her karede kameraya atlatılıp eşzamanlı çizdirilir ve canvas'a kopyalanır.
+   Dışa aktarma: videonun mantıksal boyutunda, çıktının piksel oranıyla ayrı bir gizli harita açılır; her karede
+   tüm veriler yüklenip yazı yerleşimi bitene kadar ("idle") beklenir, kare o anki çözünürlükte sıfırdan çizilir. */
+function vxVecLive(){
+  let oks = 0;
+  return {vec:true, look:'', get:() => null, clear(){}, stats:() => ({fails:0, oks:1 + oks}),
+    draw(c, X){
+      const gl = tiles && tiles.getMaplibreMap ? tiles.getMaplibreMap() : null;
+      if (!gl) return false;
+      gl.jumpTo(glCam(X.cam)); gl.redraw();
+      const cv = gl.getCanvas(), el = gl.getContainer(), cw = el.clientWidth || X.Wl, ch = el.clientHeight || X.Hl, pr = cv.width / cw;
+      try { c.drawImage(cv, (cw - X.Wl) / 2 * pr, (ch - X.Hl) / 2 * pr, X.Wl * pr, X.Hl * pr, 0, 0, X.Wl, X.Hl); oks++; } catch(e){}
+      if (!gl.loaded()) return 'more';
+      return true;
+    }};
+}
+async function vxVecExport(src, dark, X){
+  await glLoad();
+  const div = document.createElement('div');
+  div.style.cssText = `position:fixed;left:0;top:0;width:${X.Wl}px;height:${X.Hl}px;visibility:hidden;opacity:0;pointer-events:none;z-index:-1;overflow:hidden`;
+  document.body.appendChild(div);
+  let gl = null, oks = 0;
+  const kill = () => { try { if (gl) gl.remove(); } catch(e){} gl = null; div.remove(); };
+  try {
+    gl = new maplibregl.Map({container:div, style:vecStyle(src, dark), interactive:false, attributionControl:false, preserveDrawingBuffer:true,
+      fadeDuration:0, pixelRatio:X.k, ...glCam(X.cam), maxCanvasSize:[8192, 8192], maxTileCacheSize:400, trackResize:false});
+    const ok = await Promise.race([new Promise(r => gl.once('load', () => r(true))), wait(15000).then(() => false)]);
+    if (!ok) throw new Error('tiles');
+  } catch(e){ kill(); throw e; }
+  return {vec:true, look:'', get:() => null, stats:() => ({fails:0, oks}), clear:kill,
+    async ready(X){
+      if (!gl) return;
+      let idle = false; const on = () => { idle = true; };
+      gl.on('idle', on);
+      gl.jumpTo(glCam(X.cam)); gl.redraw();   /* önbellekteyse aynı anda biter */
+      if (!idle) await new Promise(res => {
+        const done = () => { clearTimeout(t); gl.off('idle', done); res(); }, t = setTimeout(done, 16000);
+        gl.on('idle', done); gl.triggerRepaint();
+      });
+      gl.off('idle', on);
+      if (gl.loaded()) oks++;
+    },
+    draw(c, X){ if (!gl) return false; try { c.drawImage(gl.getCanvas(), 0, 0, X.Wl, X.Hl); } catch(e){ return false; } return true; }};
+}
+
 /* İkonlar: ulaşım ikonları SVG'den resme çevrilir (yürüyüşte iki bacak karesi) */
 function vxSvgImg(svg, color, px){
   const s = svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" `).replace(/currentColor/g, color);
@@ -2445,6 +2552,7 @@ function vxFoot(X, s, d){
 
 /* ---------- Kare çizimi ---------- */
 function vxTileList(X){
+  if (X.tiles.vec) return [];
   const src = X.src, cam = X.cam, ideal = cam.z + Math.max(0, Math.log2(X.k) - .5), prev = X.tiles.tz;
   /* Kamera yarım seviye sınırında gidip gelince karolar sürekli değişip titremesin: yakınlaşırken biraz geç, uzaklaşırken daha geç geç */
   let tz = Math.round(ideal);
@@ -2463,6 +2571,7 @@ function vxTileList(X){
 }
 function vxDrawTiles(c, X, list){
   c.fillStyle = X.TH.bg; c.fillRect(0, 0, X.Wl, X.Hl);
+  if (X.tiles.vec){ X.vecState = X.tiles.draw(c, X); return; }
   const ov = .6 / X.k, miss = [];
   for (const t of list){
     let hit = false;
@@ -2610,6 +2719,7 @@ async function vxDraw(X){
   const c = X.ctx;
   c.setTransform(X.k, 0, 0, X.k, 0, 0); c.__k = X.k;
   /* Harita: önce bu karenin karolarını bekle */
+  if (X.tiles.vec) await X.tiles.ready(X);
   const list = vxTileList(X), pend = list.filter(t => !t.e.done).map(t => t.e.p);
   if (pend.length) await Promise.race([Promise.all(pend), wait(16000)]);
   if (X.frame === 0 && !X.tiles.stats().oks) throw new Error('tiles');
@@ -2660,8 +2770,8 @@ function liveStart(){
     if (!LV.ctx) LV.ctx = LV.cv.getContext('2d');
   } catch(e){ LV.ctx = null; }
   if (!LV.ctx) return;
-  const TH = vxTheme(), src = TILE_SOURCES[tileIdx];
-  if (!LV.tiles || LV.src !== src || LV.dark !== TH.dark){ LV.tiles = vxTiles(src, TH.dark, isMobile() ? 120 : 220); LV.src = src; LV.dark = TH.dark; LV.icons = null; }
+  const TH = vxTheme(), src = mapSrc();
+  if (!LV.tiles || LV.src !== src || LV.dark !== TH.dark){ LV.tiles = src.vec ? vxVecLive() : vxTiles(src, TH.dark, isMobile() ? 120 : 220); LV.src = src; LV.dark = TH.dark; LV.icons = null; }
   LV.TH = TH;
   a.tl.segs.forEach(s => { if (!s.P) s.P = s.g.map(p => map.project(L.latLng(p), 0)); });
   const k = Math.min(2, window.devicePixelRatio || 1);
@@ -2711,6 +2821,7 @@ function liveDraw(){
   const list = vxTileList(X);
   list.forEach(t => { if (!t.e.done && !t.e.hooked){ t.e.hooked = true; t.e.p.then(liveDirty); } });
   try { vxDrawMap(c, X, list); } catch(e){}
+  if (X.vecState === 'more') liveDirty();   /* vektör veri gelmeye devam ediyor: duraklatılmışken de tamamla */
   a.fxl = X.fx;
   if (a.fxl.length || now - a.mvPop < 600 || a.bubs.some(b => now - b.born < 700)) if (a.paused || a.holding || a.done) liveDirty();
 }
@@ -2851,18 +2962,22 @@ async function vxExportOnce(o = {}){
     const ctx = canvas.getContext('2d', {alpha:false});
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   /* büyütülen karolar daha az pikselli/bulanık */
     await vxFonts();
-    const TH = vxTheme(), src = TILE_SOURCES[tileIdx];
+    const TH = vxTheme(), want = TILE_SOURCES[tileIdx];
+    let src = want;
+    if (want.vec){ try { await glLoad(); } catch(e){ src = srcById(want.fb); } }
     const tl = buildTimeline(b => vxFitZoom(b, Wl, Hl));
     tl.segs.forEach(s => { s.P = s.g.map(p => map.project(L.latLng(p), 0)); });
     const icons = await vxIcons(TH, k);
     enc = await vxEncoder(canvas, W, H, fps, VX_Q[q].br[fps > 30 ? 1 : 0], o.forceMR, o.noHevc);
-    X = {W, H, k, Wl, Hl, fps, canvas, ctx, TH, src, tl, icons, tiles:vxTiles(src, TH.dark, isMobile() ? 150 : 260), wm:!!VX_Q[q].wm, follow:follows(),
+    X = {W, H, k, Wl, Hl, fps, canvas, ctx, TH, src, tl, icons, tiles:null, wm:!!VX_Q[q].wm, follow:follows(),
       phase:'move', t:0, vt:0, frame:0, cam:null, lastSeg:-1, capSeg:-1, revealed:new Set(), shown:new Set(), prog:{}, dots:[], fx:[], bubbles:[],
       curMode:tl.segs[0].mode, mvPop:-1000, heading:0, mirror:false, flip:null, faceT:0, prevP:null, lastFx:-1000, foot:null, cap:null, pos:[S.stops[vf].lat, S.stops[vf].lng], idle:true, nums:visNums()};
     X.cx = Wl / 2; X.cy = Hl / 2;
     X.scr = vxScr(X);
     if (!X.follow){ const b = L.latLngBounds(tl.segs.flatMap(s => s.g)); X.cam = {z:Math.min(17, vxFitZoom(b, Wl, Hl)), p:map.project(b.getCenter(), 0)}; }
     else X.cam = {z:tl.segs[0].arrZ, p:map.project(L.latLng(tl.segs[0].g[0]), 0)};
+    if (src.vec){ try { X.tiles = await vxVecExport(src, TH.dark, X); } catch(e){ if (e && e.message === 'tiles') throw e; X.src = src = srcById(want.fb); } }
+    if (!X.tiles) X.tiles = vxTiles(src, TH.dark, isMobile() ? 150 : 260);
     const dt = 1000 / fps, est = Math.max(1000, vxEstimate()), t0 = performance.now();
     while (!X.done){
       if (job.cancelled) throw new Error('cancel');
@@ -2885,7 +3000,7 @@ async function vxExportOnce(o = {}){
     if (enc && enc.codec === 'H.265' && !job.cancelled && e && typeof e === 'object' && e.message !== 'cancel' && e.message !== 'tiles') try { e.hevc = true; } catch(_){}
     throw e;
   } finally {
-    if (X){ if (X.media && X.media.items) X.media.items.forEach(it => it.close && it.close()); X.tiles.clear(); X.canvas.width = X.canvas.height = 0; if (X.blur) X.blur.width = X.blur.height = 0; }
+    if (X){ if (X.media && X.media.items) X.media.items.forEach(it => it.close && it.close()); if (X.tiles) X.tiles.clear(); X.canvas.width = X.canvas.height = 0; if (X.blur) X.blur.width = X.blur.height = 0; }
     if (vxJob === job) vxJob = null;
   }
 }
@@ -3389,7 +3504,7 @@ $('gpxFile').onchange = async e => {
   beginWatch();
   if (r.k === 'end') finishTracking();
 })();
-window.__rotam = {detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate, buildTimeline, zoomRaw, faceStep, walkSVG, ICONS};
+window.__rotam = {glCam, mapSrc, vxVecExport, vxVecLive, TILE_SOURCES, detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate, buildTimeline, zoomRaw, faceStep, walkSVG, ICONS};
 
 /* ---------- Geziler, dışa/içe aktarma, tema ---------- */
 function openTrip(t){
