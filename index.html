@@ -2090,13 +2090,13 @@ function cancelRecording(){ if (!rec) return; rec.cancelled = true; endRecording
    medya akışı ekrandakiyle aynı kurallarla çalışır ama saat sanaldır: her kare tam 1/fps ilerler, kare kaybı olmaz.
    Kodlama: WebCodecs (MP4/H.264, olmazsa WebM/VP9) gerçek zamandan hızlı; yoksa canvas.captureStream + MediaRecorder. */
 const VX_Q = {
-  '720': {s:720, wm:true, br:[2.5e6, 3.8e6], ad:'720p', sub:'Ücretsiz · "Rotam" filigranlı', tag:'720p'},
-  '1080': {s:1080, br:[5e6, 7.5e6], ad:'1080p', sub:'Full HD · filigransız', tag:'1080p'},
+  '720': {s:720, wm:true, br:[3e6, 4.5e6], ad:'720p', sub:'Ücretsiz · "Rotam" filigranlı', tag:'720p'},
+  '1080': {s:1080, br:[6e6, 9e6], ad:'1080p', sub:'Full HD · filigransız', tag:'1080p'},
   '2160': {s:2160, br:[16e6, 24e6], ad:'4K', sub:'En yüksek kalite · büyük dosya', tag:'4k'}
 };
 /* br: H.264 hedef bit hızı [30, 60 fps]. Harita animasyonu az hareketli: iyi bir kodlayıcı için bu değerler bol.
-   H.265 (Apple cihazları) aynı kaliteyi ~%35 daha az bitle verir. Anahtar kare 4 sn'de bir: daha az büyük kare, daha küçük dosya. */
-const VX_HEVC = .65, VX_KEY_S = 4;
+   H.265 (Apple cihazları) daha verimli; yakınlaşma anlarında bloklaşmasın diye payı az tutuldu (%80). Anahtar kare 4 sn'de bir: daha az büyük kare, daha küçük dosya. */
+const VX_HEVC = .8, VX_KEY_S = 4;
 /* HEVC MP4'ü iPhone/Mac her yerde oynatır; Windows'ta eklenti isteyebilir, o yüzden yalnız Apple cihazlarında seç. */
 const vxApple = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || '');
 const VX_R = {r916:{wh:[9, 16], ad:'9:16 Reels'}, r45:{wh:[4, 5], ad:'4:5 Gönderi'}, r169:{wh:[16, 9], ad:'16:9 YouTube'}};
@@ -2445,7 +2445,7 @@ function vxFoot(X, s, d){
 
 /* ---------- Kare çizimi ---------- */
 function vxTileList(X){
-  const src = X.src, cam = X.cam, ideal = cam.z + Math.max(0, Math.log2(X.k) - .7), prev = X.tiles.tz;
+  const src = X.src, cam = X.cam, ideal = cam.z + Math.max(0, Math.log2(X.k) - .5), prev = X.tiles.tz;
   /* Kamera yarım seviye sınırında gidip gelince karolar sürekli değişip titremesin: yakınlaşırken biraz geç, uzaklaşırken daha geç geç */
   let tz = Math.round(ideal);
   if (prev != null && ideal - prev < .62 && prev - ideal < .8) tz = prev;
@@ -2849,6 +2849,7 @@ async function vxExportOnce(o = {}){
     stopAnim(true);
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d', {alpha:false});
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';   /* büyütülen karolar daha az pikselli/bulanık */
     await vxFonts();
     const TH = vxTheme(), src = TILE_SOURCES[tileIdx];
     const tl = buildTimeline(b => vxFitZoom(b, Wl, Hl));

@@ -50,7 +50,7 @@ const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML
     const {out, L, errs} = await run({ua:IPHONE}, '1080');
     ok('iPhone: H.265 seçildi', L.cfg && L.cfg.codec.startsWith('hvc1.1.6.L120') && out.codec === 'H.265', L.cfg && L.cfg.codec);
     ok('iPhone: HEVC biçimi hevc', L.cfg.hevc && L.cfg.hevc.format === 'hevc');
-    ok('iPhone: bit hızı 1080p için 3.25 Mbps', L.cfg.bitrate === 3250000, L.cfg.bitrate + '');
+    ok('iPhone: bit hızı 1080p için 4.8 Mbps', L.cfg.bitrate === 4800000, L.cfg.bitrate + '');
     ok('Kalite öncelikli kodlama', L.cfg.latencyMode === 'quality' && L.cfg.bitrateMode === 'variable');
     ok('MP4 muxer hevc', L.muxer && L.muxer.video.codec === 'hevc', L.muxer && L.muxer.video.codec);
     ok('Her 4 saniyede bir anahtar kare', Math.abs(L.keys - Math.ceil(L.frames / 120)) <= 1, L.keys + '/' + L.frames);
@@ -61,20 +61,20 @@ const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML
     const {out, L, errs} = await run({ua:IPHONE, hevc:false}, '720');
     ok('HEVC yoksa H.264', L.cfg.codec.startsWith('avc1.64') && out.codec === 'H.264' && L.muxer.video.codec === 'avc', L.cfg.codec);
     ok('Önce HEVC denendi', L.tried[0].startsWith('hvc1.') && L.tried.some(c => c.startsWith('hev1.')), L.tried.slice(0, 3).join(','));
-    ok('H.264 720p bit hızı 2.5 Mbps', L.cfg.bitrate === 2500000, L.cfg.bitrate + '');
+    ok('H.264 720p bit hızı 3 Mbps', L.cfg.bitrate === 3000000, L.cfg.bitrate + '');
     ok('Konsol hatası yok (HEVC yok)', !errs.length, errs.join(' | '));
   }
   /* 3) Windows: HEVC destekli olsa da H.264 (her yerde oynasın) */
   {
     const {out, L} = await run({ua:WIN}, '1080', 60);
     ok('Windows: H.264, HEVC denenmez', L.cfg.codec.startsWith('avc1.64') && !L.tried.some(c => /^h[ve][cv]1/.test(c)) && out.codec === 'H.264', L.tried.join(','));
-    ok('1080p 60 fps bit hızı 7.5 Mbps', L.cfg.bitrate === 7500000, L.cfg.bitrate + '');
+    ok('1080p 60 fps bit hızı 9 Mbps', L.cfg.bitrate === 9000000, L.cfg.bitrate + '');
   }
   /* 4) noHevc seçeneği ve 4K seviyesi */
   {
     const {L} = await run({ua:IPHONE}, '2160');
     ok('4K HEVC seviyesi 5.1', L.cfg.codec.startsWith('hvc1.1.6.L153'), L.cfg.codec);
-    ok('4K HEVC bit hızı ~10.4 Mbps', L.cfg.bitrate === Math.round(16e6 * .65), L.cfg.bitrate + '');
+    ok('4K HEVC bit hızı 12.8 Mbps', L.cfg.bitrate === Math.round(16e6 * .8), L.cfg.bitrate + '');
   }
   {
     const b = boot({pre:fakes({ua:IPHONE})}); await sleep(700);
@@ -92,7 +92,7 @@ const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML
   {
     const est = async ua => { const b = boot({pre:fakes({ua})}); await sleep(700); b.$('recBtn').click(); await sleep(30); return parseFloat((b.$('vxEst').textContent.match(/~([\d.]+) MB/) || [])[1]); };
     const a = await est(IPHONE), c = await est(WIN);
-    ok('Tahmin iPhone\'da ~%35 daha küçük', a > 0 && c > 0 && Math.abs(a / c - .65) < .08, a + ' / ' + c);
+    ok('Tahmin iPhone\'da ~%20 daha küçük', a > 0 && c > 0 && Math.abs(a / c - .8) < .08, a + ' / ' + c);
   }
 
   let fail = 0; for (const [s, n, i] of R){ if (s === 'FAIL') fail++; console.log(s, '|', n, i ? '→ ' + i : ''); }
