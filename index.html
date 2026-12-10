@@ -313,7 +313,7 @@ body.cv-play #map .leaflet-tile-pane,body.cv-play #map .leaflet-overlay-pane,bod
 .pl[aria-pressed="true"]{background:var(--fill-2);color:var(--ink)}
 .pl[aria-pressed="false"] .on-ic{display:none}
 .pl[aria-pressed="true"] .off-ic{display:none}
-.pl.rec .dotrec{width:10px;height:10px;border-radius:50%;background:var(--danger)}
+.pl.rec .saveic{width:19px;height:19px}
 .pl.anim-only{display:none}
 body.anim-on .pl.anim-only{display:flex}
 body.anim-on .track{cursor:pointer}
@@ -396,14 +396,15 @@ body.present.playing .mediastage[data-style="cinema"] .mc .cap{padding-bottom:ca
 .mv-orient{width:30px;height:30px;transition:transform .35s cubic-bezier(.3,.8,.3,1)}
 .mv-anim{width:30px;height:30px}
 .mv-anim svg{width:30px;height:30px;overflow:visible}
-.legB{opacity:0}
-.mv.m-walk .mv-anim{animation:bob .26s ease-in-out infinite alternate}
-.mv.m-walk .legA{animation:stepA .52s steps(1) infinite}
-.mv.m-walk .legB{animation:stepB .52s steps(1) infinite}
+.mv.m-walk .mv-anim{animation:bob .45s ease-in-out infinite alternate}
+.mv.m-walk .legA,.mv.m-walk .legB,.mv.m-walk .armA,.mv.m-walk .armB{transform-box:view-box;animation:swing .9s ease-in-out infinite alternate}
+.mv.m-walk .legA,.mv.m-walk .legB{transform-origin:11.6px 13px;--sw:24deg}
+.mv.m-walk .armA,.mv.m-walk .armB{transform-origin:12.5px 8.5px;--sw:-28deg}
+.mv.m-walk .legB,.mv.m-walk .armB{animation-direction:alternate-reverse}
 .mv .wheel{transform-box:fill-box;transform-origin:center;animation:spin .55s linear infinite}
-.mv.m-bike .mv-anim{animation:bob .3s ease-in-out infinite alternate}
-.mv.m-car .body,.mv.m-bus .body{animation:bounce .32s ease-in-out infinite alternate}
-.mv.m-train .mv-anim{animation:rumble .14s linear infinite alternate}
+.mv.m-bike .mv-anim{animation:bob .6s ease-in-out infinite alternate}
+.mv.m-car .body,.mv.m-bus .body{animation:bounce .7s ease-in-out infinite alternate}
+.mv.m-train .mv-anim{animation:bounce .5s ease-in-out infinite alternate}
 .mv.m-boat .mv-anim{transform-origin:50% 80%;animation:rock 2.4s ease-in-out infinite}
 .mv.m-gondola .mv-anim{transform-origin:50% 70%;animation:rock 3.2s ease-in-out infinite}
 .mv.m-cable .mv-anim{transform-origin:50% 0;animation:sway 2.8s ease-in-out infinite}
@@ -418,13 +419,12 @@ body.present.playing .mediastage[data-style="cinema"] .mc .cap{padding-bottom:ca
 .ripple{width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;border:1.5px solid var(--mc);animation:ripple 1.7s ease-out forwards}
 .pulse{width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;border:2px solid var(--ink);animation:ripple 1.2s ease-out forwards}
 @keyframes pop{from{transform:scale(.55);opacity:0}}
-@keyframes bob{to{transform:translateY(-1.6px)}}
-@keyframes stepA{0%{opacity:1}50%{opacity:0}}
-@keyframes stepB{0%{opacity:0}50%{opacity:1}}
+@keyframes bob{to{transform:translateY(-1.4px)}}
+@keyframes swing{from{transform:rotate(var(--sw))}to{transform:rotate(calc(var(--sw) * -1))}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes bounce{to{transform:translateY(-.9px)}}
 @keyframes rumble{to{transform:translate(.4px,-.3px)}}
-@keyframes rock{0%,100%{transform:rotate(-5deg) translateY(0)}50%{transform:rotate(5deg) translateY(-1px)}}
+@keyframes rock{0%,100%{transform:rotate(-4deg) translateY(0)}25%{transform:rotate(0) translateY(-.8px)}50%{transform:rotate(4deg) translateY(0)}75%{transform:rotate(0) translateY(.6px)}}
 @keyframes sway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
 @keyframes ripple{from{transform:scale(.3);opacity:.75}to{transform:scale(1.7);opacity:0}}
 
@@ -568,7 +568,7 @@ body.recording .recdot{display:block}
         </div>
       </details>
       <button class="pl idle-only" id="presentBtn" title="Sunum modu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/></svg><span class="t">Sunum</span></button>
-      <button class="pl rec idle-only" id="recBtn" title="Videoyu dışa aktar"><span class="dotrec"></span><span class="t">Kaydet</span></button>
+      <button class="pl rec idle-only" id="recBtn" title="Videoyu galeriye kaydet" aria-label="Videoyu galeriye kaydet"><svg class="saveic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6v10.6"/><path d="M7.6 10l4.4 4.4 4.4-4.4"/><path d="M4.2 14.8v2.4a2.8 2.8 0 0 0 2.8 2.8h10a2.8 2.8 0 0 0 2.8-2.8v-2.4"/></svg><span class="t">Kaydet</span></button>
     </div>
     <div class="rechud glass" id="recHud" hidden>
       <div class="rh-top"><span class="rh-live"><i></i>Kayıt</span><b id="rhT">00:00</b><span class="rh-st"><b id="rhKm">0.00</b> km</span><span class="rh-st"><b id="rhN">0</b> durak</span><span class="rh-acc" id="rhAcc">konum bekleniyor</span></div>
@@ -598,18 +598,29 @@ const isMobile = () => matchMedia('(max-width:760px)').matches;
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const slug = s => (s || 'rotam').toLowerCase().replace(/[^a-z0-9ığüşöç]+/gi, '-').replace(/^-|-$/g, '') || 'rotam';
 
-/* ---------- İkonlar: ince çizgi, tek renk; parçalar animasyon için sınıflı ---------- */
+/* ---------- İkonlar: yumuşak, yuvarlak hatlı, iki tonlu (gövde hafif dolgulu); hepsi sağa bakar, parçalar animasyon için sınıflı ---------- */
 const S_ = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const FILL_ = 'fill="currentColor" fill-opacity=".16"';
+/* Yürüyen figür: bacak/kol açısı verilirse o kare çizilir (videoda akıcı adım için), verilmezse CSS ile sallanan sınıflı hâli */
+const WALK_HIP = '11.6 13', WALK_SH = '12.5 8.5';
+function walkSVG(ph){
+  const s = ph == null ? null : Math.sin(ph * Math.PI * 2);
+  const rot = (deg, o) => ` transform="rotate(${(deg * (s == null ? .8 : s)).toFixed(1)} ${o})"`;   /* CSS'li hâlde de duran bir adım duruşu; CSS animasyonu bunu ezer */
+  const leg = 'M11.6 13v3.7l-.5 3.4h1.7', arm = 'M12.5 8.5l-.2 2.9 1.4 2';
+  return `<svg ${S_.replace('stroke-width="1.8"', 'stroke-width="2.1"')}><g class="armB" opacity=".5"${rot(28, WALK_SH)}><path d="${arm}"/></g><g class="legB" opacity=".5"${rot(-24, WALK_HIP)}><path d="${leg}"/></g>`
+    + `<circle cx="13.3" cy="4.2" r="2.3" fill="currentColor" stroke="none"/><path d="M12.8 7.4l-1.2 5.6" stroke-width="2.7"/>`
+    + `<g class="legA"${rot(24, WALK_HIP)}><path d="${leg}"/></g><g class="armA"${rot(-28, WALK_SH)}><path d="${arm}"/></g></svg>`;
+}
 const ICONS = {
-  walk:`<svg ${S_}><circle cx="12.6" cy="4.3" r="1.9"/><path d="M12.3 7.3l-1 5.7"/><path d="M8.7 10.7l3.3-2.6 3 2.9"/><g class="legA"><path d="M11.3 13l-2.6 6.2M11.3 13l3.4 5.7"/></g><g class="legB"><path d="M11.3 13l-.5 6.6M11.3 13l1.6 6.4"/></g></svg>`,
-  bike:`<svg ${S_}><g class="wheel"><circle cx="5.5" cy="16.5" r="3.6"/><path d="M5.5 12.9v7.2M1.9 16.5h7.2" stroke-width="1"/></g><g class="wheel"><circle cx="18.5" cy="16.5" r="3.6"/><path d="M18.5 12.9v7.2M14.9 16.5h7.2" stroke-width="1"/></g><path d="M5.5 16.5l3.6-7h6.4l3 7M9.1 9.5l3 7h3.4M14 6.5h2.6l-1.1 3"/></svg>`,
-  car:`<svg ${S_}><g class="body"><path d="M2.5 15.5v-3l2.5-.6 2.6-3.4h6.5l3.7 3.4 3.2.9v2.7z"/><path d="M8.2 11.9h8.6"/></g><g class="wheel"><circle cx="7" cy="16.4" r="2"/><path d="M7 14.4v4" stroke-width="1"/></g><g class="wheel"><circle cx="17" cy="16.4" r="2"/><path d="M17 14.4v4" stroke-width="1"/></g></svg>`,
-  bus:`<svg ${S_}><g class="body"><rect x="2.5" y="5.5" width="19" height="11" rx="2.2"/><path d="M2.5 10.8h19M7 5.5v5.3M11.5 5.5v5.3M16 5.5v5.3"/></g><g class="wheel"><circle cx="7" cy="17.6" r="1.8"/><path d="M7 15.8v3.6" stroke-width="1"/></g><g class="wheel"><circle cx="17" cy="17.6" r="1.8"/><path d="M17 15.8v3.6" stroke-width="1"/></g></svg>`,
-  train:`<svg ${S_}><g class="body"><path d="M2 8h15.3a4.7 4.7 0 0 1 4.7 4.7v3.8H2z"/><path d="M5 10.8h3M10 10.8h3M15.2 10.8h3.3"/></g><path d="M1.5 20.3h21"/><circle cx="6" cy="18.3" r="1.1"/><circle cx="16.5" cy="18.3" r="1.1"/></svg>`,
-  boat:`<svg ${S_}><path d="M2.5 14.5h19l-2.3 4.2H5.2z"/><path d="M6.5 14.5v-4h8.5l2.5 4M9.5 10.5V7.5h3"/><path d="M2 21.3c1.4 0 1.4-.8 2.8-.8s1.4.8 2.8.8 1.4-.8 2.8-.8 1.4.8 2.8.8 1.4-.8 2.8-.8 1.4.8 2.8.8" stroke-width="1.1" opacity=".55"/></svg>`,
-  gondola:`<svg ${S_}><path d="M1.5 13.5c4 4.6 15.5 4.6 21-2.2"/><path d="M6.2 14.6l1.2-2.3h7.4l1.3 2.3"/><path d="M17 15.6L20.6 4"/></svg>`,
-  cable:`<svg ${S_}><path d="M2 3.5l20 3"/><path d="M12 5.1V9"/><rect x="6.5" y="9" width="11" height="10.5" rx="2.6"/><path d="M6.5 13.6h11M12 9v4.6"/></svg>`,
-  plane:`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.8c.8 0 1.4.9 1.4 2v5.4l7.7 4.4v2l-7.7-2.3v4.8l2.2 1.7v1.4L12 20.3l-3.6.9v-1.4l2.2-1.7v-4.8l-7.7 2.3v-2l7.7-4.4V3.8c0-1.1.6-2 1.4-2z"/></svg>`
+  walk:walkSVG(),
+  bike:`<svg ${S_}><g class="wheel"><circle cx="5.4" cy="16.3" r="3.7"/><path d="M5.4 13.4v5.8M2.5 16.3h5.8" stroke-width=".9" opacity=".6"/></g><g class="wheel"><circle cx="18.6" cy="16.3" r="3.7"/><path d="M18.6 13.4v5.8M15.7 16.3h5.8" stroke-width=".9" opacity=".6"/></g><path d="M5.4 16.3l3.9-6.6h6.1l3.2 6.6M9.3 9.7l3.3 6.6h2.1M8.4 7.4h2.3M14.4 6.4h1.7c.6 0 1 .4 1 1"/><circle cx="12.6" cy="16.3" r="1" fill="currentColor" stroke="none"/></svg>`,
+  car:`<svg ${S_}><g class="body"><path ${FILL_} d="M4.6 16.4H3.3c-.7 0-1.2-.5-1.2-1.2v-1.9c0-.9.6-1.6 1.4-1.8l2.6-.6 2.4-3c.4-.5 1-.8 1.6-.8h5c.6 0 1.2.2 1.6.7l3 2.9 2.4.6c.8.2 1.4 1 1.4 1.8v2.1c0 .7-.5 1.2-1.2 1.2h-1.1M9.2 16.4h5.6"/><path d="M6.8 11h11.1M12.4 7.4V11" stroke-width="1.3" opacity=".7"/></g><g class="wheel"><circle cx="6.9" cy="16.4" r="2.2"/><circle cx="6.9" cy="16.4" r=".5" fill="currentColor"/></g><g class="wheel"><circle cx="17.1" cy="16.4" r="2.2"/><circle cx="17.1" cy="16.4" r=".5" fill="currentColor"/></g></svg>`,
+  bus:`<svg ${S_}><g class="body"><path ${FILL_} d="M5 17.4H4.6a2.4 2.4 0 0 1-2.4-2.4V7.6a2.6 2.6 0 0 1 2.6-2.6h12.4c1.6 0 3 1 3.6 2.5l1 2.6c.2.4.2.8.2 1.2V15a2.4 2.4 0 0 1-2.4 2.4H19M9 17.4h6"/><path d="M2.4 10.6h18.4M7.4 5v5.6M12.4 5v5.6M17 5v5.6" stroke-width="1.3" opacity=".7"/></g><g class="wheel"><circle cx="7" cy="17.6" r="1.9"/><circle cx="7" cy="17.6" r=".45" fill="currentColor"/></g><g class="wheel"><circle cx="17" cy="17.6" r="1.9"/><circle cx="17" cy="17.6" r=".45" fill="currentColor"/></g></svg>`,
+  train:`<svg ${S_}><g class="body"><path ${FILL_} d="M2 16.8V9.6C2 8.7 2.7 8 3.6 8h10.6c3.3 0 6.4 2.3 7.3 5.5l.4 1.6c.2.9-.4 1.7-1.3 1.7z"/><path d="M5 11h3.2M10.3 11h3.2M15.6 11h2.6" stroke-width="1.5"/></g><path d="M1.5 20.2h21" stroke-width="1.4" opacity=".55"/><circle cx="6.2" cy="18.5" r="1" fill="currentColor" stroke="none"/><circle cx="16.4" cy="18.5" r="1" fill="currentColor" stroke="none"/></svg>`,
+  boat:`<svg ${S_}><path ${FILL_} d="M2.4 13.9h19.2l-1.7 3.4a2.8 2.8 0 0 1-2.5 1.6H6.6a2.8 2.8 0 0 1-2.5-1.6z"/><path d="M6.6 13.9v-3.2c0-.6.5-1.1 1.1-1.1h5.8c.4 0 .8.2 1 .5l2.4 3.8M10 9.6V6.4h2.6" stroke-width="1.6"/><path d="M1.8 21.4c1.5 0 1.9-.9 3.4-.9s1.9.9 3.4.9 1.9-.9 3.4-.9 1.9.9 3.4.9 1.9-.9 3.4-.9 1.9.9 3.4.9" stroke-width="1.1" opacity=".5"/></svg>`,
+  gondola:`<svg ${S_}><path ${FILL_} d="M1.6 12.6c1.3 1.9 3.9 3.7 8.3 3.7 5.4 0 9.9-2.2 12.5-5.6-1.4 3.9-5.6 7.1-12.5 7.1-4.6 0-7.4-2.3-8.3-5.2z"/><path d="M7 15.7l1.1-2.4h6.6l1.2 2.2" stroke-width="1.5"/><path d="M16.6 16.4 20.4 4.2" stroke-width="1.5"/><path d="M1.8 21.2c1.5 0 1.9-.8 3.4-.8s1.9.8 3.4.8 1.9-.8 3.4-.8" stroke-width="1.1" opacity=".45"/></svg>`,
+  cable:`<svg ${S_}><path d="M1.8 3.6c6.7.4 13.4 1.4 20.4 3" stroke-width="1.5"/><path d="M12 5.2v3.6"/><path ${FILL_} d="M8.9 8.8h6.2a3.6 3.6 0 0 1 3.6 3.6v3.8a3.4 3.4 0 0 1-3.4 3.4H8.7a3.4 3.4 0 0 1-3.4-3.4v-3.8a3.6 3.6 0 0 1 3.6-3.6z"/><path d="M5.5 13.4h13" stroke-width="1.3" opacity=".7"/></svg>`,
+  plane:`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.6c.9 0 1.5 1 1.5 2.2v5.3l7.4 4.1c.4.2.6.6.6 1v.8c0 .4-.4.7-.8.6l-7.2-2v4.6l2 1.5c.2.2.3.4.3.6v.7c0 .3-.3.5-.6.4L12 20.4l-3.2 1c-.3.1-.6-.1-.6-.4v-.7c0-.2.1-.4.3-.6l2-1.5v-4.6l-7.2 2c-.4.1-.8-.2-.8-.6v-.8c0-.4.2-.8.6-1l7.4-4.1V3.8c0-1.2.6-2.2 1.5-2.2z"/></svg>`
 };
 /* Ulaşım şekilleri: soluk, uyumlu tonlar (koyu temada açık karşılıkları) */
 const MODES = {
@@ -1522,7 +1533,45 @@ function buildTimeline(bz){
   segs.forEach((s, k) => { s.t0 = t; s.pauseEnd = t + (s.vis ? pause : 0); s.t1 = s.pauseEnd + moveTotal * w[k] / sumW; t = s.t1; });
   segs.forEach((s, k) => { const p = segs[k-1]; s.arrZ = Math.min(17.5, (p ? Math.max(p.camZ, s.camZ) : s.camZ) + .7); });
   const last = segs[segs.length - 1];
-  return {segs, end:t + 1300, vf, vl, endZ:Math.min(17.5, last.camZ + .7)};
+  const tl = {segs, end:t + 1300, vf, vl, endZ:Math.min(17.5, last.camZ + .7)};
+  tl.zAt = zoomCurve(tl);
+  return tl;
+}
+/* Kamera yakınlığı zamanın fonksiyonu olarak önceden hesaplanır ve iki yönlü yumuşatılır.
+   Böylece kısa bölümler arka arkaya gelince (dar sokaklar, sık duraklar) kamera ileri geri yakınlaşıp uzaklaşmaz;
+   değişimi önceden sezip tek, yavaş bir hareketle yapar. */
+const ZC_STEP = 40, ZC_SIGMA = 700;
+function zoomRaw(tl, t){
+  for (const s of tl.segs){
+    if (t >= s.t1) continue;
+    if (t < s.pauseEnd) return s.arrZ;
+    const raw = (t - s.pauseEnd) / (s.t1 - s.pauseEnd), breathe = s.camZ >= 13 ? .55 : .3;
+    return s.camZ - breathe * Math.sin(Math.PI * raw);
+  }
+  return tl.endZ;
+}
+function zoomCurve(tl){
+  const n = Math.max(2, Math.ceil(tl.end / ZC_STEP) + 1);
+  let a = new Float64Array(n), b = new Float64Array(n);
+  for (let i = 0; i < n; i++) a[i] = zoomRaw(tl, i * ZC_STEP);
+  /* üç kez kayan ortalama ≈ Gauss bulanıklığı (gecikmesiz, taşmasız) */
+  const r = Math.max(1, Math.round(ZC_SIGMA / ZC_STEP));
+  for (let pass = 0; pass < 3; pass++){
+    let sum = 0;
+    for (let i = -r; i <= r; i++) sum += a[Math.min(n - 1, Math.max(0, i))];
+    for (let i = 0; i < n; i++){
+      b[i] = sum / (2 * r + 1);
+      sum += a[Math.min(n - 1, i + r + 1)] - a[Math.max(0, i - r)];
+    }
+    [a, b] = [b, a];
+  }
+  return t => { const x = Math.max(0, Math.min(n - 1, t / ZC_STEP)), i = Math.floor(x), f = x - i; return i >= n - 1 ? a[n - 1] : a[i] + (a[i + 1] - a[i]) * f; };
+}
+/* Takip: hedef uzaksa yavaş, yakınsa hızlı; ikisi arasında kesintisiz geçiş (eskiden tek eşikte sıçrıyordu) */
+function camFollow(c, dt, P, zd){
+  const dpx = P.distanceTo(c.p) * 2 ** c.z, tau = 140 + 290 * Math.max(0, Math.min(1, (dpx - 600) / 1400));
+  c.z += (zd - c.z) * (1 - Math.exp(-dt / 260));
+  c.p = c.p.add(P.subtract(c.p).multiplyBy(1 - Math.exp(-dt / tau)));
 }
 function pointAtDist(s, d){
   let k = 1;
@@ -1545,7 +1594,7 @@ function caption(k, v, s, color){
   $('caption').hidden = false; $('caption').style.setProperty('--capc', color || 'var(--ink)');
   $('capK').textContent = k; $('capV').textContent = v; $('capS').textContent = s || '';
 }
-function moverEl(){ const a = anim; if (!a.mvEl || !a.mvEl.isConnected){ const root = a.mover.getElement(); a.mvEl = root && root.querySelector('.mv'); a.orEl = root && root.querySelector('.mv-orient'); } return a.mvEl; }
+function moverEl(){ const a = anim; if (!a.mvEl || !a.mvEl.isConnected){ const root = a.mover.getElement(); a.mvEl = root && root.querySelector('.mv'); a.orEl = root && root.querySelector('.mv-orient'); if (a.orEl && a.mirror && MODES[a.curMode].icon !== 'plane') a.orEl.style.transform = 'scaleX(-1)'; } return a.mvEl; }
 
 /* ---------- Akıllı kamera ----------
    Her bölümün yakınlığı, o bölüm ekranın görünen kısmına sığacak şekilde hesaplanır (telefonda alt panel düşülür).
@@ -1558,11 +1607,7 @@ function camPad(){
 function camStep(dt, pos, zd){
   const a = anim, P = map.project(L.latLng(pos), 0);
   if (!a.cam) a.cam = {z:zd, p:P};
-  else {
-    const c = a.cam, dpx = P.distanceTo(c.p) * 2 ** c.z;
-    c.z += (zd - c.z) * (1 - Math.exp(-dt / 430));
-    c.p = c.p.add(P.subtract(c.p).multiplyBy(1 - Math.exp(-dt / (dpx > 1500 ? 430 : 140))));
-  }
+  else camFollow(a.cam, dt, P, zd);
   centerOn(map.unproject(a.cam.p, 0), a.cam.z);
 }
 function camSettled(pos, z){
@@ -1587,7 +1632,7 @@ function play(opts = {}){
     s.trail = L.polyline([], {color:mcol(m), weight:walk ? 2 : (m.air ? 3 : 5), opacity:walk ? .28 : 1, dashArray:walk ? null : dashFor(m), lineCap:'round', lineJoin:'round', interactive:false}).addTo(animLayer); });
   const mover = L.marker([S.stops[vf].lat, S.stops[vf].lng], {icon:moverIcon(tl.segs[0].mode), interactive:false, keyboard:false, zIndexOffset:3000}).addTo(animLayer);
   anim = {tl, mover, start:performance.now(), elapsed:0, paused:false, holding:false, curMode:tl.segs[0].mode, lastSeg:-1, capSeg:-1,
-          revealed:new Set(), shown:new Set(), prevLP:null, mirror:false, heading:0, foot:null, lastFx:0, cam:null, lastNow:null, settle:null,
+          revealed:new Set(), shown:new Set(), prevLP:null, mirror:false, flip:null, faceT:0, heading:0, foot:null, lastFx:0, cam:null, lastNow:null, settle:null,
           dots:[], fxl:[], bubs:[], idle:true, frac:0, mvPop:-1e9};
   /* İleri/geri sarma: belirtilen ana atla, geçilen durakların medyasını baloncuk olarak göster */
   const at = Math.max(0, Math.min(opts.at || 0, tl.end - 1));
@@ -1632,11 +1677,34 @@ function beginSettle(i, pos, z, now){
   requestAnimationFrame(tick);
 }
 
-/* Araç yönü ve efektler */
-function orient(pos, s, frac){
+/* Araç yönü: kare kare hareket yerine rotanın biraz ilerisine/gerisine bakılır (yoldaki küçük zikzaklar yok sayılır).
+   Sağ-sol dönüş ancak yön belirgin şekilde yatay ve bir süre boyunca tersse yapılır; dönüş de anlık değil, yumuşak bir çevirmedir. */
+const FACE_PX = 34, FACE_HOLD = 260, FACE_TAU = 75;
+function faceDir(s, d, z){
+  const mpp = 156543.03392 * Math.cos(rad(s.g[0][0])) / 2 ** z, w = FACE_PX * mpp;
+  const A = map.project(L.latLng(pointAtDist(s, Math.max(0, d - w * .4)).p), 0), B = map.project(L.latLng(pointAtDist(s, Math.min(s.len, d + w)).p), 0);
+  return {dx:B.x - A.x, dy:B.y - A.y};
+}
+function faceStep(o, dir, dt){
+  const len = Math.hypot(dir.dx, dir.dy);
+  if (o.flip == null){ if (len > 0) o.mirror = dir.dx < 0; o.flip = o.mirror ? -1 : 1; return; }   /* ilk karede doğrudan doğru yöne bak */
+  if (len > 0 && Math.abs(dir.dx) > len * .3 && (dir.dx < 0) !== o.mirror){
+    o.faceT = (o.faceT || 0) + dt;
+    if (o.faceT >= FACE_HOLD){ o.mirror = !o.mirror; o.faceT = 0; }
+  } else o.faceT = 0;
+  const target = o.mirror ? -1 : 1, f = o.flip == null ? target : o.flip;
+  o.flip = f + (target - f) * (1 - Math.exp(-dt / FACE_TAU));
+  if (Math.abs(o.flip - target) < .01) o.flip = target;
+}
+function orient(pos, s, frac, d, dt){
   const a = anim, el = moverEl(); if (!el) return;
   const lp = map.latLngToLayerPoint(pos);
   const m = MODES[s.mode];
+  if (m.icon !== 'plane'){
+    const was = a.mirror;
+    faceStep(a, faceDir(s, d, map.getZoom()), dt || 16);
+    if (was !== a.mirror && a.orEl) a.orEl.style.transform = a.mirror ? 'scaleX(-1)' : '';
+  }
   if (a.prevLP){
     const dx = lp.x - a.prevLP.x, dy = lp.y - a.prevLP.y;
     if (m.icon === 'plane'){
@@ -1647,9 +1715,6 @@ function orient(pos, s, frac){
       }
       if (a.orEl) a.orEl.style.transform = `rotate(${a.heading.toFixed(1)}deg)`;
       el.style.setProperty('--alt', Math.sin(Math.PI * frac).toFixed(3));
-    } else if (Math.abs(dx) > .7){
-      const mir = dx < 0;
-      if (mir !== a.mirror){ a.mirror = mir; if (a.orEl) a.orEl.style.transform = mir ? 'scaleX(-1)' : ''; }
     }
   }
   a.prevLP = lp;
@@ -1698,11 +1763,11 @@ function tick(now){
         $('trackLbl').textContent = `${pad2(nums[s.i])} · ${st.name}`;
       }
       a.mover.setLatLng(s.g[0]);
-      if (wantsMedia(s.i)){ beginSettle(s.i, s.g[0], s.arrZ, now); return; }
+      if (wantsMedia(s.i)){ beginSettle(s.i, s.g[0], a.tl.zAt(t), now); return; }
     }
-    if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; camPos = pos; camZ = s.arrZ; }
+    if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; camPos = pos; camZ = a.tl.zAt(t); }
     else {
-      if (a.curMode !== s.mode){ a.curMode = s.mode; a.mover.setIcon(moverIcon(s.mode)); a.mvEl = null; a.mirror = false; a.heading = 0; a.mvPop = now; }
+      if (a.curMode !== s.mode){ a.curMode = s.mode; a.mover.setIcon(moverIcon(s.mode)); a.mvEl = null; a.heading = 0; a.mvPop = now; }
       if (a.capSeg !== s.i){
         a.capSeg = s.i;
         const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
@@ -1713,26 +1778,25 @@ function tick(now){
       const r = pointAtDist(s, d);
       s.trail.setLatLngs([...s.g.slice(0, r.k), r.p]); s.pk = r.k; s.pp = r.p;
       pos = r.p; a.frac = frac;
-      orient(pos, s, frac);
+      orient(pos, s, frac, d, dt);
       if (m.icon === 'walk') footprints(s, d);
       if (m.water && now - a.lastFx > (m.icon === 'gondola' ? 420 : 260)){ a.lastFx = now; fx('ripple', pos, mcol(m), 1700); }
-      /* Yolda hafifçe uzaklaş, varışa doğru yaklaş; uzun bölümlerde (uçuş vb.) bütün yolu kadraja al */
-      const breathe = s.camZ >= 13 ? .55 : .3;
-      camZ = s.camZ - breathe * Math.sin(Math.PI * raw);
-      const wgt = Math.max(0, Math.min(1, (11 - s.camZ) / 4));
+      /* Yolda hafifçe uzaklaş, varışa doğru yaklaş (yumuşatılmış eğri); uzun bölümlerde (uçuş vb.) bütün yolu kadraja al */
+      camZ = a.tl.zAt(t);
+      const wgt = Math.max(0, Math.min(1, (11 - camZ) / 4));
       camPos = wgt ? [pos[0] + (s.center.lat - pos[0]) * wgt, pos[1] + (s.center.lng - pos[1]) * wgt] : pos;
     }
   }
   const lastSeg = a.tl.segs[a.tl.segs.length - 1];
   if (t >= lastSeg.t1){
     const li = a.tl.vl; revealStop(li);
-    pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true; camPos = pos; camZ = a.tl.endZ;
+    pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true; camPos = pos; camZ = a.tl.zAt(t);
     if (a.capSeg !== 'end'){
       a.capSeg = 'end';
       caption('Son durak', S.stops[li].name, `${$('stTotal').textContent} km yol · ${$('stWalk').textContent} km yürüyüş · ${$('stSteps').textContent} adım`);
       $('trackLbl').textContent = `${pad2(nums[li])} · ${S.stops[li].name}`;
       a.mover.setLatLng(pos);
-      if (wantsMedia(li)){ beginSettle(li, pos, a.tl.endZ, now); return; }
+      if (wantsMedia(li)){ beginSettle(li, pos, a.tl.zAt(t), now); return; }
     }
   }
   const el = moverEl(); if (el) el.classList.toggle('idle', waiting);
@@ -2152,12 +2216,13 @@ function vxSvgImg(svg, color, px){
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
   });
 }
+const WALK_FR = 16, WALK_MS = 900;
 async function vxIcons(TH, k){
   const px = Math.ceil(36 * k * 1.5), out = {};
   const jobs = Object.keys(ICONS).map(async key => {
     if (key === 'walk'){
-      out.walkA = await vxSvgImg(ICONS.walk.replace(/<g class="legB">.*?<\/g>/, ''), TH.ink, px);
-      out.walkB = await vxSvgImg(ICONS.walk.replace(/<g class="legA">.*?<\/g>/, ''), TH.ink, px);
+      out.walkF = await Promise.all(Array.from({length:WALK_FR}, (_, j) => vxSvgImg(walkSVG(j / WALK_FR), TH.ink, px)));
+      out.walk = out.walkF[0];
     } else out[key] = await vxSvgImg(ICONS[key], TH.ink, px);
   });
   jobs.push(vxSvgImg(ICONS.plane, '#000', px).then(im => { out.planeShadow = im; }));
@@ -2240,9 +2305,7 @@ function vxFitZoom(b, Wl, Hl){
 function vxCam(X, dt, pos, zd){
   const P = map.project(L.latLng(pos), 0);
   if (!X.cam){ X.cam = {z:zd, p:P}; return; }
-  const c = X.cam, dpx = P.distanceTo(c.p) * 2 ** c.z;
-  c.z += (zd - c.z) * (1 - Math.exp(-dt / 430));
-  c.p = c.p.add(P.subtract(c.p).multiplyBy(1 - Math.exp(-dt / (dpx > 1500 ? 430 : 140))));
+  camFollow(X.cam, dt, P, zd);
 }
 const vxSettled = (X, pos, z) => !X.cam || (Math.abs(X.cam.z - z) < .06 && map.project(L.latLng(pos), 0).distanceTo(X.cam.p) * 2 ** X.cam.z < 4);
 
@@ -2288,11 +2351,11 @@ function vxStep(X, dt){
         X.cap = {k:`Durak ${pad2(nums[s.i])}${st.arr ? ' · ' + hhmm(st.arr) : ''}`, v:st.name, s:st.note || `Sırada ${m.ad.toLowerCase()} ile ${nv >= 0 ? S.stops[nv].name : S.stops[s.i+1].name}`, color:X.TH.ink};
       }
       X.pos = s.g[0];
-      if (vxWants(X, s.i)){ vxBeginSettle(X, s.i, s.g[0], s.arrZ); return; }
+      if (vxWants(X, s.i)){ vxBeginSettle(X, s.i, s.g[0], tl.zAt(t)); return; }
     }
-    if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; camPos = pos; camZ = s.arrZ; X.prog[s.k] = {d:0}; }
+    if (t < s.pauseEnd){ pos = s.g[0]; waiting = true; camPos = pos; camZ = tl.zAt(t); X.prog[s.k] = {d:0}; }
     else {
-      if (X.curMode !== s.mode){ X.curMode = s.mode; X.mvPop = X.vt; X.mirror = false; X.heading = 0; }
+      if (X.curMode !== s.mode){ X.curMode = s.mode; X.mvPop = X.vt; X.heading = 0; }
       if (X.capSeg !== s.i){
         X.capSeg = s.i;
         const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
@@ -2303,24 +2366,23 @@ function vxStep(X, dt){
       const r = pointAtDist(s, d);
       X.prog[s.k] = {d, k:r.k, p:r.p};
       pos = r.p; X.frac = frac;
-      vxOrient(X, pos, s, dt);
+      vxOrient(X, pos, s, dt, d);
       if (m.icon === 'walk') vxFoot(X, s, d);
       if (m.water && X.vt - X.lastFx > (m.icon === 'gondola' ? 420 : 260)){ X.lastFx = X.vt; X.fx.push({kind:'ripple', p:pos, color:mcol(m), born:X.vt, life:1700}); }
-      const breathe = s.camZ >= 13 ? .55 : .3;
-      camZ = s.camZ - breathe * Math.sin(Math.PI * raw);
-      const wgt = Math.max(0, Math.min(1, (11 - s.camZ) / 4));
+      camZ = tl.zAt(t);
+      const wgt = Math.max(0, Math.min(1, (11 - camZ) / 4));
       camPos = wgt ? [pos[0] + (s.center.lat - pos[0]) * wgt, pos[1] + (s.center.lng - pos[1]) * wgt] : pos;
     }
   }
   const lastSeg = tl.segs[tl.segs.length - 1];
   if (t >= lastSeg.t1){
     const li = tl.vl; vxReveal(X, li);
-    pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true; camPos = pos; camZ = tl.endZ;
+    pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true; camPos = pos; camZ = tl.zAt(t);
     if (X.capSeg !== 'end'){
       X.capSeg = 'end';
       X.cap = {k:'Son durak', v:S.stops[li].name, s:`${$('stTotal').textContent} km yol · ${$('stWalk').textContent} km yürüyüş · ${$('stSteps').textContent} adım`, color:X.TH.ink};
       X.pos = pos;
-      if (vxWants(X, li)){ vxBeginSettle(X, li, pos, tl.endZ); return; }
+      if (vxWants(X, li)){ vxBeginSettle(X, li, pos, tl.zAt(t)); return; }
     }
   }
   X.idle = waiting;
@@ -2354,8 +2416,9 @@ function vxBeginMedia(X, i){
     if (items.length) X.media.thumb = vxThumb(items[0], X.k);
   });
 }
-function vxOrient(X, pos, s, dt){
+function vxOrient(X, pos, s, dt, d){
   const P = map.project(L.latLng(pos), 0), m = MODES[s.mode];
+  if (m.icon !== 'plane') faceStep(X, faceDir(s, d, X.cam ? X.cam.z : 15), dt);
   if (X.prevP){
     const f = 2 ** X.cam.z, dx = (P.x - X.prevP.x) * f, dy = (P.y - X.prevP.y) * f;
     if (m.icon === 'plane'){
@@ -2363,7 +2426,7 @@ function vxOrient(X, pos, s, dt){
         const target = Math.atan2(dx, -dy) * 180 / Math.PI, diff = ((target - X.heading + 540) % 360) - 180;
         X.heading += diff * (1 - Math.pow(.8, dt / 16.7));
       }
-    } else if (Math.abs(dx) > .7) X.mirror = dx < 0;
+    }
   }
   X.prevP = P;
 }
@@ -2382,7 +2445,11 @@ function vxFoot(X, s, d){
 
 /* ---------- Kare çizimi ---------- */
 function vxTileList(X){
-  const src = X.src, cam = X.cam, tz = Math.max(0, Math.min(src.max, Math.round(cam.z + Math.max(0, Math.log2(X.k) - .7))));
+  const src = X.src, cam = X.cam, ideal = cam.z + Math.max(0, Math.log2(X.k) - .7), prev = X.tiles.tz;
+  /* Kamera yarım seviye sınırında gidip gelince karolar sürekli değişip titremesin: yakınlaşırken biraz geç, uzaklaşırken daha geç geç */
+  let tz = Math.round(ideal);
+  if (prev != null && ideal - prev < .62 && prev - ideal < .8) tz = prev;
+  tz = Math.max(0, Math.min(src.max, tz)); X.tiles.tz = tz;
   const ts = 256 * 2 ** (cam.z - tz), cx = cam.p.x * 2 ** tz, cy = cam.p.y * 2 ** tz;
   const sx = X.cx, sy = X.cy;
   const x0 = Math.floor((cx - sx * 256 / ts) / 256), x1 = Math.floor((cx + (X.Wl - sx) * 256 / ts) / 256);
@@ -2406,6 +2473,13 @@ function vxDrawTiles(c, X, list){
         const n = 2 ** t.z, xx = ((t.x % n) + n) % n, sz = 256 >> d, pw = pe.img.width || 256, f = pw / 256;
         try { c.drawImage(pe.img, (xx - ((xx >> d) << d)) * sz * f, (t.y - ((t.y >> d) << d)) * sz * f, sz * f, sz * f, t.dx, t.dy, t.ts + ov, t.ts + ov); } catch(e){}
         hit = true; break;
+      }
+    }
+    if (!hit){   /* üstte yoksa bir alt seviyedeki (daha yakın) karolardan hazır olanları küçült */
+      const h = t.ts / 2;
+      for (let q = 0; q < 4; q++){
+        const ce = X.tiles.get(t.z + 1, t.x * 2 + (q & 1), t.y * 2 + (q >> 1), true);
+        if (ce && ce.img){ try { c.drawImage(ce.img, t.dx + (q & 1) * h, t.dy + (q >> 1) * h, h + ov, h + ov); } catch(e){} hit = true; }
       }
     }
     if (!hit) miss.push(t);
@@ -2466,16 +2540,19 @@ function vxMover(c, X){
   c.beginPath(); c.arc(0, 0, 25.5, 0, Math.PI * 2); c.strokeStyle = TH.line; c.lineWidth = 1; c.stroke();
   const vt = X.vt;
   let rot = 0, dy = 0;
+  const wave = (ms, amp) => -amp * (1 - Math.cos(vt / ms * Math.PI * 2)) / 2;   /* yumuşak, sekmesiz salınım */
   if (moving){
-    if (m.icon === 'walk') dy = -1.6 * Math.abs(Math.sin(vt / 260 * Math.PI));
-    else if (m.icon === 'bike') dy = -1.6 * Math.abs(Math.sin(vt / 300 * Math.PI));
-    else if (m.icon === 'car' || m.icon === 'bus') dy = -.9 * Math.abs(Math.sin(vt / 320 * Math.PI));
-    else if (m.icon === 'boat') rot = 5 * Math.sin(vt / 2400 * Math.PI * 2);
-    else if (m.icon === 'gondola') rot = 5 * Math.sin(vt / 3200 * Math.PI * 2);
-    else if (m.icon === 'cable') rot = 7 * Math.sin(vt / 2800 * Math.PI * 2);
+    if (m.icon === 'walk') dy = wave(WALK_MS / 2, 1.4);
+    else if (m.icon === 'bike') dy = wave(600, 1.2);
+    else if (m.icon === 'car' || m.icon === 'bus') dy = wave(700, .8);
+    else if (m.icon === 'train') dy = wave(500, .5);
+    else if (m.icon === 'boat'){ rot = 4 * Math.sin(vt / 2400 * Math.PI * 2); dy = .7 * Math.sin(vt / 1200 * Math.PI * 2); }
+    else if (m.icon === 'gondola'){ rot = 4 * Math.sin(vt / 3200 * Math.PI * 2); dy = .6 * Math.sin(vt / 1600 * Math.PI * 2); }
+    else if (m.icon === 'cable') rot = 6 * Math.sin(vt / 2800 * Math.PI * 2);
   }
-  const im = m.icon === 'walk' ? (moving && Math.floor(vt / 260) % 2 ? I.walkB : I.walkA) : I[m.icon];
-  if (X.mirror) c.scale(-1, 1);
+  const im = m.icon === 'walk' && I.walkF ? I.walkF[moving ? Math.floor(vt / WALK_MS * WALK_FR) % WALK_FR : 0] : I[m.icon];
+  const fl = X.flip != null ? X.flip : (X.mirror ? -1 : 1);
+  c.scale(Math.sign(fl || 1) * Math.max(.04, Math.abs(fl)), 1);
   c.translate(0, dy); c.rotate(rot * Math.PI / 180);
   if (im) c.drawImage(im, -15, -15, 30, 30);
   c.restore();
@@ -2628,7 +2705,7 @@ function liveDraw(){
   const ll = a.mover.getLatLng();
   const X = {W, H, k, Wl, Hl, cx:Wl / 2, cy:Hl / 2, ctx:LV.ctx, canvas:LV.cv, TH:LV.TH, src:LV.src, tiles:LV.tiles, icons:LV.icons || {}, tl:a.tl,
     nums:a.nums || visNums(), vt:now, cam:{z:map.getZoom(), p:map.project(map.getCenter(), 0)}, prog, dots:a.dots, fx:a.fxl, revealed:a.revealed,
-    bubbles:a.bubs, pos:[ll.lat, ll.lng], idle:a.idle || a.paused || a.holding || a.done, frac:a.frac, curMode:a.curMode, mvPop:a.mvPop, heading:a.heading, mirror:a.mirror};
+    bubbles:a.bubs, pos:[ll.lat, ll.lng], idle:a.idle || a.paused || a.holding || a.done, frac:a.frac, curMode:a.curMode, mvPop:a.mvPop, heading:a.heading, mirror:a.mirror, flip:a.flip};
   X.scr = vxScr(X);
   const c = LV.ctx; c.setTransform(k, 0, 0, k, 0, 0); c.__k = k;
   const list = vxTileList(X);
@@ -2780,7 +2857,7 @@ async function vxExportOnce(o = {}){
     enc = await vxEncoder(canvas, W, H, fps, VX_Q[q].br[fps > 30 ? 1 : 0], o.forceMR, o.noHevc);
     X = {W, H, k, Wl, Hl, fps, canvas, ctx, TH, src, tl, icons, tiles:vxTiles(src, TH.dark, isMobile() ? 150 : 260), wm:!!VX_Q[q].wm, follow:follows(),
       phase:'move', t:0, vt:0, frame:0, cam:null, lastSeg:-1, capSeg:-1, revealed:new Set(), shown:new Set(), prog:{}, dots:[], fx:[], bubbles:[],
-      curMode:tl.segs[0].mode, mvPop:-1000, heading:0, mirror:false, prevP:null, lastFx:-1000, foot:null, cap:null, pos:[S.stops[vf].lat, S.stops[vf].lng], idle:true, nums:visNums()};
+      curMode:tl.segs[0].mode, mvPop:-1000, heading:0, mirror:false, flip:null, faceT:0, prevP:null, lastFx:-1000, foot:null, cap:null, pos:[S.stops[vf].lat, S.stops[vf].lng], idle:true, nums:visNums()};
     X.cx = Wl / 2; X.cy = Hl / 2;
     X.scr = vxScr(X);
     if (!X.follow){ const b = L.latLngBounds(tl.segs.flatMap(s => s.g)); X.cam = {z:Math.min(17, vxFitZoom(b, Wl, Hl)), p:map.project(b.getCenter(), 0)}; }
@@ -3311,7 +3388,7 @@ $('gpxFile').onchange = async e => {
   beginWatch();
   if (r.k === 'end') finishTracking();
 })();
-window.__rotam = {detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate};
+window.__rotam = {detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate, buildTimeline, zoomRaw, faceStep, walkSVG, ICONS};
 
 /* ---------- Geziler, dışa/içe aktarma, tema ---------- */
 function openTrip(t){
