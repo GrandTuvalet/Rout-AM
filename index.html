@@ -6,6 +6,12 @@
 <meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15171b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rotam">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="description" content="Gezdiğin rotayı haritada çiz, yürüyüş ve ulaşım bölümlerini ayır, fotoğraflarla birlikte animasyon olarak oynat.">
 <title>Rotam</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -230,6 +236,8 @@ body.dragging-list{-webkit-user-select:none;user-select:none}
 .foot::-webkit-scrollbar{display:none}
 .chip{border:1px solid var(--hair);background:transparent;border-radius:999px;height:32px;padding:0 13px;font:600 12px var(--body);white-space:nowrap;display:flex;align-items:center;flex:none;color:var(--ink-2);cursor:pointer}
 .chip:hover{border-color:var(--ink);color:var(--ink)}
+.chip.due{position:relative}
+.chip.due::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--danger)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
 
 /* ---------- Üst katmanlar ---------- */
@@ -523,7 +531,7 @@ body.recording .recdot{display:block}
   <div class="foot">
     <button class="chip" id="clickAdd" aria-pressed="false">Haritadan ekle</button>
     <button class="chip" id="exportBtn">Dışa aktar</button>
-    <label class="chip" for="importFile">İçe aktar<input id="importFile" type="file" accept=".json,application/json" hidden></label>
+    <label class="chip" for="importFile">İçe aktar<input id="importFile" type="file" accept=".rotam,.json,application/zip,application/json" multiple hidden></label>
     <button class="chip" id="sampleBtn">Venedik örneği</button>
     <button class="chip" id="themeBtn">Tema</button>
   </div>
@@ -687,6 +695,7 @@ normalize();
 function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(() => {
   try { DB.current = S.id; localStorage.setItem(KEY, JSON.stringify(DB, (k, v) => k === 'loading' || k === 'segs' || k === 'warn' ? undefined : v)); }
   catch(e){ toast('Tarayıcı depolaması dolu ya da kapalı. Rotanı dışa aktararak sakla.'); }
+  if (typeof syncBackupDot === 'function') try { syncBackupDot(); } catch(e){}
 }, 300); }
 
 const IDB = {
@@ -3306,28 +3315,194 @@ $('delTrip').onclick = () => {
   S.stops.forEach(s => dropMedia(s.media));
   DB.trips = DB.trips.filter(t => t.id !== S.id); openTrip(DB.trips[0]); toast(`“${name}” silindi`);
 };
-$('exportBtn').onclick = () => {
-  const data = JSON.stringify({v:5, title:S.title,
-    stops:S.stops.map(({id, name, lat, lng, note, hidden, out, arr, dep}) => ({id, name, lat, lng, note, hidden:!!hidden, ...(arr ? {arr, dep} : {}),
-      out:{mode:out.mode, vias:out.vias, free:!!out.free, ...(out.track ? {track:out.track, durMs:out.durMs, recorded:true, guessed:!!out.guessed, useTrack:out.useTrack !== false} : {})}})),
-    segs:S.segs.map(({mode, vias, free}) => ({mode, vias, free}))}, null, 2);
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
-  a.download = slug(S.title) + '.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  toast(S.stops.some(s => s.media.length) ? 'Rota indirildi. Foto ve videolar dosyaya dahil değil.' : 'Rota dosyası indirildi');
-};
-$('importFile').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
+/* ---------- .rotam dosyası: rota + duraklar + foto/video tek dosyada (sıkıştırmasız ZIP) ----------
+   İçerik: rotam.json (gezi verisi) + media/<id>.<uzantı>. Veriler cihazda kalır; paylaşma ve yedek bu dosyayla. */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+const blobBytes = async b => new Uint8Array(b.arrayBuffer ? await b.arrayBuffer() : await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsArrayBuffer(b); }));
+function zipBuild(files){
+  const enc = new TextEncoder(), parts = [], cent = []; let off = 0;
+  const d = new Date(), dt = ((d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate()) & 0xFFFF, tm = (d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1) & 0xFFFF;
+  files.forEach(f => {
+    const nm = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, tm, true); h.setUint16(12, dt, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+    h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, nm, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, tm, true); c.setUint16(14, dt, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+    c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cent.push(c.buffer, nm);
+    off += 30 + nm.length + data.length;
+  });
+  const csize = cent.reduce((a, p) => a + p.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cent, e.buffer], {type:'application/zip'});
+}
+async function zipRead(u8){
+  const v = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), dec = new TextDecoder();
+  let e = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error('zip');
+  const n = v.getUint16(e + 10, true), out = new Map(); let p = v.getUint32(e + 16, true);
+  for (let k = 0; k < n; k++){
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('zip');
+    const method = v.getUint16(p + 10, true), csz = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    const ds = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true);
+    let data = u8.subarray(ds, ds + csz);
+    if (method === 8){
+      if (typeof DecompressionStream === 'undefined') throw new Error('deflate');
+      data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    } else if (method !== 0) throw new Error('zip');
+    out.set(name, data);
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+const SAVE_DROP = k => k === 'loading' || k === 'segs' || k === 'warn';
+const tripCopy = t => JSON.parse(JSON.stringify(t, (k, v) => SAVE_DROP(k) ? undefined : v));
+/* İmza: geometri ve medya kimlikleri hariç gezi içeriği. Aynı yedeği iki kez içe aktarınca kopya oluşmasın; yedek güncel mi anlaşılsın. */
+const tripSig = t => JSON.stringify(t, (k, v) => SAVE_DROP(k) || k === 'geom' || k === 'dist' || k === 'min' || k === 'id' && v && typeof v === 'string' && v.startsWith('m') ? undefined : v);
+const allSig = () => { let h = 0; const s = DB.trips.map(tripSig).join('|'); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return DB.trips.length + ':' + s.length + ':' + h; };
+const MIME_EXT = {'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'image/heic':'heic', 'image/heif':'heif', 'video/mp4':'mp4', 'video/quicktime':'mov', 'video/webm':'webm'};
+async function buildRotam(trips, kind){
+  const meta = {}, files = [], enc = new TextEncoder(); let miss = 0;
+  for (const t of trips) for (const s of t.stops) for (const m of s.media || []){
+    let b = null; try { b = await IDB.get(m.id); } catch(e){}
+    if (!b){ miss++; continue; }
+    const mime = b.type || (m.type === 'video' ? 'video/mp4' : 'image/jpeg');
+    const ext = MIME_EXT[mime] || ((m.name || '').match(/\.([a-z0-9]{2,5})$/i) || [, 'bin'])[1].toLowerCase();
+    const path = 'media/' + m.id + '.' + ext;
+    meta[m.id] = {path, mime}; files.push({name:path, data:await blobBytes(b)});
+  }
+  const doc = {format:'rotam', v:1, kind, created:new Date().toISOString(), trips:trips.map(tripCopy), media:meta};
+  files.unshift({name:'rotam.json', data:enc.encode(JSON.stringify(doc))});
+  return {blob:zipBuild(files), miss, n:Object.keys(meta).length};
+}
+async function importRotam(f){
+  const u8 = await blobBytes(f);
+  let doc, zip = null;
+  if (u8[0] === 0x50 && u8[1] === 0x4B){
+    zip = await zipRead(u8);
+    const j = zip.get('rotam.json'); if (!j) throw new Error('rotam.json yok');
+    doc = JSON.parse(new TextDecoder().decode(j));
+  } else doc = JSON.parse(new TextDecoder().decode(u8).replace(/^﻿/, ''));
+  let trips;
+  if (doc && doc.format === 'rotam' && Array.isArray(doc.trips)) trips = doc.trips;
+  else if (doc && Array.isArray(doc.stops) && Array.isArray(doc.segs)) trips = [doc];   /* eski .json dışa aktarımı */
+  else throw new Error('biçim');
+  const okStop = s => s && isFinite(s.lat) && isFinite(s.lng);
+  trips = trips.filter(t => t && Array.isArray(t.stops) && t.stops.every(okStop));
+  if (!trips.length) throw new Error('boş');
+  const added = []; let media = 0, skipped = 0, lost = 0;
+  for (const t of trips){
+    const legacy = !doc.format;
+    if (legacy){ t.stops.forEach(s => { s.id = newId('s'); if (s.out) delete s.out.to; }); }
+    const same = t.id && DB.trips.find(x => x.id === t.id);
+    if (same && tripSig(same) === tripSig(t)){ skipped++; continue; }
+    if (!t.id || same) t.id = newId('t');
+    t.v = t.v || 4;
+    for (const s of t.stops){
+      const list = Array.isArray(s.media) ? s.media : []; s.media = [];
+      for (const m of legacy ? [] : list){
+        const info = doc.media && doc.media[m.id], data = info && zip && zip.get(info.path);
+        if (!data){ lost++; continue; }
+        const id = newId('m');
+        try { await IDB.put(id, new Blob([data], {type:info.mime || ''})); s.media.push({...m, id}); media++; }
+        catch(e){ lost++; }
+      }
+    }
+    added.push(t);
+  }
+  return {added, media, skipped, lost};
+}
+/* Yedek takibi: son tam yedeğin zamanı ve o anki içerik imzası */
+const BK_KEY = 'rotam-backup', BK_NAG = 'rotam-backup-nag', DAY = 864e5;
+let backupInfo = {}; try { backupInfo = JSON.parse(localStorage.getItem(BK_KEY)) || {}; } catch(e){}
+const isSampleOnly = t => !t.stops.length || (t.title === 'Venedik, 12 Ekim' && !t.stops.some(s => s.media.length));
+const hasOwnData = () => DB.trips.some(t => !isSampleOnly(t));
+const backupDue = () => hasOwnData() && backupInfo.sig !== allSig() && (!backupInfo.at || Date.now() - backupInfo.at > 7 * DAY);
+const agoTR = ms => { const d = Math.floor(ms / DAY); return d < 1 ? 'bugün' : d === 1 ? 'dün' : d + ' gün önce'; };
+function syncBackupDot(){ $('exportBtn').classList.toggle('due', backupDue()); }
+function deliverFile(blob, name, done){
+  const w = $('dlg'); w.hidden = false;
+  const url = URL.createObjectURL(blob), mb = blob.size / 1e6;
+  let file = null, canShare = false;
+  if (window.File && navigator.canShare && navigator.share) for (const type of ['application/zip', 'application/octet-stream']){
+    const f = new File([blob], name, {type}); try { if (navigator.canShare({files:[f]})){ file = f; canShare = true; break; } } catch(e){}
+  }
+  const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); done && done('dl'); };
+  const auto = !isMobile();
+  if (auto) download();
+  w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Dosya indirildi' : 'Dosya hazır'}</h3>
+    <p><b>${esc(name)}</b><br>${mb < 0.1 ? '&lt;0,1' : (mb < 10 ? mb.toFixed(1) : Math.round(mb))} MB</p>
+    <p class="hint">Bu dosyayı Rotam'da <b>İçe aktar</b> ile açabilirsin. Telefonda “Dosyalar”a ya da buluta kaydetmen yeterli.</p>
+    <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
+  const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } };
+  document.addEventListener('keydown', key, true);
+  w.onclick = e => {
+    const b = e.target.closest('[data-a]');
+    if (!b){ if (e.target === w) close(); return; }
+    if (b.dataset.a === 'dl') download();
+    else if (b.dataset.a === 'share') navigator.share({files:[file], title:name}).then(() => done && done('share')).catch(() => {});
+    else close();
+  };
+}
+async function exportRotam(kind){
+  if (kind === 'backup' && !DB.trips.length) return;
+  toast(kind === 'backup' ? 'Yedek hazırlanıyor…' : 'Dosya hazırlanıyor…');
   try {
-    const raw = f.text ? await f.text() : await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsText(f); });
-    const j = JSON.parse(raw);
-    if (!Array.isArray(j.stops) || !Array.isArray(j.segs)) throw 0;
-    j.id = newId('t'); j.stops.forEach(s => { s.id = newId('s'); s.media = []; if (s.out) delete s.out.to; });
-    DB.trips.unshift(j); openTrip(j); toast('Rota yeni gezi olarak eklendi');
-  } catch(err){ toast('Bu dosya okunamadı. Rotam\'dan dışa aktarılmış bir .json seç.'); }
-  e.target.value = '';
+    const sig = allSig();
+    const {blob, miss, n} = await buildRotam(kind === 'backup' ? DB.trips : [S], kind);
+    const d = new Date(), stamp = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    const name = kind === 'backup' ? `rotam-yedek-${stamp}.rotam` : slug(S.title) + '.rotam';
+    deliverFile(blob, name, () => {
+      if (kind !== 'backup') return;
+      backupInfo = {at:Date.now(), sig}; try { localStorage.setItem(BK_KEY, JSON.stringify(backupInfo)); } catch(e){}
+      syncBackupDot();
+    });
+    toast(miss ? `${miss} medya bu cihazda bulunamadı, dosyaya eklenmedi` : kind === 'backup' ? `${DB.trips.length} gezi ve ${n} foto/video yedeklendi` : `Gezi ${n ? n + ' foto/video ile ' : ''}dosyaya kaydedildi`);
+  } catch(err){ toast('Dosya hazırlanamadı. Cihazda yer kalmamış olabilir.'); }
+}
+$('exportBtn').onclick = async () => {
+  $('toast').hidden = true;
+  const media = DB.trips.reduce((a, t) => a + t.stops.reduce((b, s) => b + s.media.length, 0), 0);
+  const r = await askDialog({title:'Dışa aktar',
+    body:`<p>Gezilerin ve fotoğrafların yalnızca bu cihazda saklanıyor. <b>.rotam</b> dosyası rotayı, durakları ve foto/videoları birlikte taşır.</p>
+      <p class="hint">Son yedek: ${backupInfo.at ? agoTR(Date.now() - backupInfo.at) : 'hiç alınmadı'} · ${DB.trips.length} gezi, ${media} foto/video</p>`,
+    buttons:[{label:'Kapat', value:null, left:true}, {label:'Bu geziyi paylaş', value:'trip'}, {label:'Tümünü yedekle', value:'backup', primary:true}]});
+  if (r && r.k) exportRotam(r.k);
 };
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (IS_IOS) $('importFile').removeAttribute('accept');   /* iOS bilinmeyen uzantıyı (.rotam) seçtirmiyor */
+async function importFiles(files){
+  let added = [], media = 0, skipped = 0, lost = 0, bad = 0;
+  for (const f of files){
+    try { const r = await importRotam(f); added = added.concat(r.added); media += r.media; skipped += r.skipped; lost += r.lost; }
+    catch(err){ bad++; }
+  }
+  if (added.length){
+    DB.trips.unshift(...added); openTrip(added[0]);
+  }
+  syncBackupDot();
+  if (!added.length && !skipped) toast('Bu dosya okunamadı. Rotam\'dan dışa aktarılmış bir .rotam ya da .json seç.');
+  else toast([added.length ? (added.length === 1 ? 'Gezi eklendi' : added.length + ' gezi eklendi') + (media ? `, ${media} foto/video` : '') : '',
+    skipped ? `${skipped} gezi zaten vardı` : '', lost ? `${lost} medya dosyada yoktu` : '', bad ? `${bad} dosya okunamadı` : ''].filter(Boolean).join(' · '));
+}
+$('importFile').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await importFiles(fs); };
+/* Yüklü uygulama (PWA) .rotam dosyasıyla açılırsa */
+if (window.launchQueue && launchQueue.setConsumer) launchQueue.setConsumer(async p => { if (p.files && p.files.length) importFiles(await Promise.all(p.files.map(h => h.getFile()))); });
+/* Nazik yedek hatırlatıcısı: kendi verin varsa, yedek 7 günden eski ya da hiç yoksa; en fazla 3 günde bir */
+setTimeout(() => {
+  syncBackupDot();
+  let nag = 0; try { nag = +localStorage.getItem(BK_NAG) || 0; } catch(e){}
+  if (!backupDue() || Date.now() - nag < 3 * DAY || anim || !$('dlg').hidden) return;
+  try { localStorage.setItem(BK_NAG, Date.now()); } catch(e){}
+  toast(backupInfo.at ? `Son yedeğin ${agoTR(Date.now() - backupInfo.at)}. Gezilerin yalnızca bu cihazda.` : 'Gezilerin yalnızca bu cihazda. Bir yedek alalım mı?', {label:'Yedekle', fn:() => exportRotam('backup')}, 9000);
+}, 6000);
 $('sampleBtn').onclick = () => { const t = sampleTrip(); DB.trips.unshift(t); openTrip(t); toast('Venedik örneği yeni gezi olarak eklendi'); };
 $('themeBtn').onclick = () => {
   const next = isDark() ? 'light' : 'dark';
@@ -3338,10 +3513,10 @@ $('themeBtn').onclick = () => {
 try { const th = localStorage.getItem('rotam-theme'); if (th) document.documentElement.dataset.theme = th; } catch(e){}
 
 let toastT;
-function toast(msg, action){
+function toast(msg, action, ms){
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   if (action){ const b = document.createElement('button'); b.textContent = action.label; b.onclick = () => { t.hidden = true; action.fn(); }; t.appendChild(b); }
-  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, action ? 5000 : 3000);
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms || (action ? 5000 : 3000));
 }
 function fitAll(){
   if (!S.stops.length) return;
@@ -3396,6 +3571,10 @@ let resizeT;
 const onResize = () => { clearTimeout(resizeT); resizeT = setTimeout(() => { applySheet(); map.invalidateSize({pan:false}); }, 80); };
 addEventListener('resize', onResize);
 if (window.visualViewport) visualViewport.addEventListener('resize', onResize);
+
+/* ---------- PWA (test): çevrimdışı açılış ve ana ekrana ekleme ---------- */
+if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol) && !/githack|githubusercontent/.test(location.hostname))
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 /* ---------- Başlat ---------- */
 applySheet(); renderTrips(); renderAll(); fitAll(); computeAll(false);
