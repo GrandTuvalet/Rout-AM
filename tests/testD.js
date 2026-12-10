@@ -76,7 +76,7 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
     ok('WebCodecs H.264 1920×1080 60fps', L.cfg && L.cfg.codec.startsWith('avc1.64') && L.cfg.width === 1920 && L.cfg.height === 1080 && L.cfg.framerate === 60, JSON.stringify(L.cfg));
     ok('MP4 muxer kullanıldı', L.muxer && L.muxer.video.codec === 'avc' && L.finalized === L.frames, L.finalized + '/' + L.frames);
     ok('Kare sayısı süreyle uyumlu (10 sn + duraklar + kapanış)', L.frames > 60 * 11 && L.frames < 60 * 20, L.frames + ' kare');
-    ok('Her 2 saniyede bir anahtar kare', Math.abs(L.keys - Math.ceil(L.frames / 120)) <= 1, L.keys + '');
+    ok('Her 4 saniyede bir anahtar kare', Math.abs(L.keys - Math.ceil(L.frames / 240)) <= 1, L.keys + '');
     const vt = L.tiles.slice(t0);
     ok('Karolar CORS ile istendi', vt.length > 0 && vt.every(t => t.cors === 'anonymous'), vt.length + ' karo');
     ok('1080p filigransız', !L.texts.includes('Rotam'));

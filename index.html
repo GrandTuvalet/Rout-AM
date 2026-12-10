@@ -2026,10 +2026,15 @@ function cancelRecording(){ if (!rec) return; rec.cancelled = true; endRecording
    medya akışı ekrandakiyle aynı kurallarla çalışır ama saat sanaldır: her kare tam 1/fps ilerler, kare kaybı olmaz.
    Kodlama: WebCodecs (MP4/H.264, olmazsa WebM/VP9) gerçek zamandan hızlı; yoksa canvas.captureStream + MediaRecorder. */
 const VX_Q = {
-  '720': {s:720, wm:true, br:[5e6, 7.5e6], ad:'720p', sub:'Ücretsiz · "Rotam" filigranlı', tag:'720p'},
-  '1080': {s:1080, br:[10e6, 15e6], ad:'1080p', sub:'Full HD · filigransız', tag:'1080p'},
-  '2160': {s:2160, br:[32e6, 45e6], ad:'4K', sub:'En yüksek kalite · büyük dosya', tag:'4k'}
+  '720': {s:720, wm:true, br:[2.5e6, 3.8e6], ad:'720p', sub:'Ücretsiz · "Rotam" filigranlı', tag:'720p'},
+  '1080': {s:1080, br:[5e6, 7.5e6], ad:'1080p', sub:'Full HD · filigransız', tag:'1080p'},
+  '2160': {s:2160, br:[16e6, 24e6], ad:'4K', sub:'En yüksek kalite · büyük dosya', tag:'4k'}
 };
+/* br: H.264 hedef bit hızı [30, 60 fps]. Harita animasyonu az hareketli: iyi bir kodlayıcı için bu değerler bol.
+   H.265 (Apple cihazları) aynı kaliteyi ~%35 daha az bitle verir. Anahtar kare 4 sn'de bir: daha az büyük kare, daha küçük dosya. */
+const VX_HEVC = .65, VX_KEY_S = 4;
+/* HEVC MP4'ü iPhone/Mac her yerde oynatır; Windows'ta eklenti isteyebilir, o yüzden yalnız Apple cihazlarında seç. */
+const vxApple = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || '');
 const VX_R = {r916:{wh:[9, 16], ad:'9:16 Reels'}, r45:{wh:[4, 5], ad:'4:5 Gönderi'}, r169:{wh:[16, 9], ad:'16:9 YouTube'}};
 const VX_BASE = 540;   /* mantıksal kısa kenar: yazı, pin ve çizgiler bu ölçüde tasarlanır, kaliteye göre büyütülür */
 const VX_PAD = 100;    /* sunum modundaki kenar boşluğu (50 + 50) */
@@ -2377,7 +2382,7 @@ function vxFoot(X, s, d){
 
 /* ---------- Kare çizimi ---------- */
 function vxTileList(X){
-  const src = X.src, cam = X.cam, tz = Math.max(0, Math.min(src.max, Math.round(cam.z + Math.max(0, Math.log2(X.k) - 1))));
+  const src = X.src, cam = X.cam, tz = Math.max(0, Math.min(src.max, Math.round(cam.z + Math.max(0, Math.log2(X.k) - .7))));
   const ts = 256 * 2 ** (cam.z - tz), cx = cam.p.x * 2 ** tz, cy = cam.p.y * 2 ** tz;
   const sx = X.cx, sy = X.cy;
   const x0 = Math.floor((cx - sx * 256 / ts) / 256), x1 = Math.floor((cx + (X.Wl - sx) * 256 / ts) / 256);
@@ -2751,7 +2756,12 @@ function vxEstimate(){
   return ms;
 }
 let vxJob = null;
+/* H.265 kodlayıcı yarıda hata verirse (bazı cihaz/sürümler) aynı videoyu H.264 ile baştan üret */
 async function exportVideo(o = {}){
+  try { return await vxExportOnce(o); }
+  catch(e){ if (e && e.hevc && !o.noHevc) return vxExportOnce({...o, noHevc:true}); throw e; }
+}
+async function vxExportOnce(o = {}){
   const q = VX_Q[o.q] ? o.q : '720', r = VX_R[o.r] ? o.r : 'r916', fps = +o.fps === 60 ? 60 : 30;
   const [vf, vl] = visRange();
   if (vf < 0 || vf === vl) throw new Error('stops');
@@ -2767,7 +2777,7 @@ async function exportVideo(o = {}){
     const tl = buildTimeline(b => vxFitZoom(b, Wl, Hl));
     tl.segs.forEach(s => { s.P = s.g.map(p => map.project(L.latLng(p), 0)); });
     const icons = await vxIcons(TH, k);
-    enc = await vxEncoder(canvas, W, H, fps, VX_Q[q].br[fps > 30 ? 1 : 0], o.forceMR);
+    enc = await vxEncoder(canvas, W, H, fps, VX_Q[q].br[fps > 30 ? 1 : 0], o.forceMR, o.noHevc);
     X = {W, H, k, Wl, Hl, fps, canvas, ctx, TH, src, tl, icons, tiles:vxTiles(src, TH.dark, isMobile() ? 150 : 260), wm:!!VX_Q[q].wm, follow:follows(),
       phase:'move', t:0, vt:0, frame:0, cam:null, lastSeg:-1, capSeg:-1, revealed:new Set(), shown:new Set(), prog:{}, dots:[], fx:[], bubbles:[],
       curMode:tl.segs[0].mode, mvPop:-1000, heading:0, mirror:false, prevP:null, lastFx:-1000, foot:null, cap:null, pos:[S.stops[vf].lat, S.stops[vf].lng], idle:true, nums:visNums()};
@@ -2791,37 +2801,47 @@ async function exportVideo(o = {}){
     }
     if (job.cancelled) throw new Error('cancel');
     const blob = await enc.finish();
-    return {blob, ext:enc.kind, mode:enc.mode, frames:X.frame, W, H, fps, ms:X.vt, q, r};
+    return {blob, ext:enc.kind, mode:enc.mode, codec:enc.codec, frames:X.frame, W, H, fps, ms:X.vt, q, r};
   } catch(e){
     if (enc) enc.abort();
+    if (enc && enc.codec === 'H.265' && !job.cancelled && e && typeof e === 'object' && e.message !== 'cancel' && e.message !== 'tiles') try { e.hevc = true; } catch(_){}
     throw e;
   } finally {
     if (X){ if (X.media && X.media.items) X.media.items.forEach(it => it.close && it.close()); X.tiles.clear(); X.canvas.width = X.canvas.height = 0; if (X.blur) X.blur.width = X.blur.height = 0; }
     if (vxJob === job) vxJob = null;
   }
 }
-async function vxEncoder(canvas, W, H, fps, br, forceMR){
+async function vxEncoder(canvas, W, H, fps, br, forceMR, noHevc){
   const frameUs = 1e6 / fps;
   if (!forceMR && window.VideoEncoder && window.VideoFrame){
-    const base = {width:W, height:H, bitrate:br, framerate:fps};
+    const base = {width:W, height:H, bitrate:br, framerate:fps, latencyMode:'quality', bitrateMode:'variable'};
     const tryCfg = async list => { for (const c of list){ try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) return c; } catch(e){} } return null; };
-    const lv = W * H > 2.2e6 ? ['640034', '640033', '4d0034', '4d0033'] : W * H > 1e6 ? ['64002a', '640028', '4d0028', '42002a'] : ['64001f', '640028', '4d001f', '42001f'];
-    let kind = 'mp4', cfg = await tryCfg(lv.map(l => ({...base, codec:'avc1.' + l, avc:{format:'avc'}})));
-    if (!cfg){ kind = 'webm'; cfg = await tryCfg([{...base, codec:'vp09.00.51.08'}, {...base, codec:'vp09.00.41.08'}, {...base, codec:'vp8'}]); }
+    const big = W * H > 2.2e6, mid = W * H > 1e6;
+    let kind = 'mp4', vc = 'hevc', cfg = null;
+    if (vxApple() && !noHevc){
+      const hl = big ? ['L153', 'L156'] : mid ? (fps > 30 ? ['L123', 'L150'] : ['L120', 'L123']) : ['L93', 'L120'];
+      cfg = await tryCfg(hl.flatMap(l => ['hvc1.1.6.' + l + '.B0', 'hev1.1.6.' + l + '.B0']).map(codec => ({...base, bitrate:Math.round(br * VX_HEVC), codec, hevc:{format:'hevc'}})));
+    }
+    if (!cfg){
+      vc = 'avc';
+      const lv = big ? ['640034', '640033', '4d0034', '4d0033'] : mid ? ['64002a', '640028', '4d0028', '42002a'] : ['64001f', '640028', '4d001f', '42001f'];
+      cfg = await tryCfg(lv.map(l => ({...base, codec:'avc1.' + l, avc:{format:'avc'}})));
+    }
+    if (!cfg){ kind = 'webm'; vc = 'vp9'; cfg = await tryCfg([{...base, codec:'vp09.00.51.08'}, {...base, codec:'vp09.00.41.08'}, {...base, codec:'vp8'}]); }
     if (cfg){
       const lib = await vxLib(kind);
       const target = new lib.ArrayBufferTarget();
       const muxer = kind === 'mp4'
-        ? new lib.Muxer({target, video:{codec:'avc', width:W, height:H, frameRate:fps}, fastStart:'in-memory', firstTimestampBehavior:'offset'})
+        ? new lib.Muxer({target, video:{codec:vc, width:W, height:H, frameRate:fps}, fastStart:'in-memory', firstTimestampBehavior:'offset'})
         : new lib.Muxer({target, video:{codec:cfg.codec === 'vp8' ? 'V_VP8' : 'V_VP9', width:W, height:H, frameRate:fps}, firstTimestampBehavior:'offset'});
       let err = null, n = 0;
       const ve = new VideoEncoder({output:(ch, meta) => { try { muxer.addVideoChunk(ch, meta); } catch(e){ err = e; } }, error:e => { err = e; }});
       ve.configure(cfg);
-      return {kind, mode:'wc', realtime:false,
+      return {kind, mode:'wc', realtime:false, codec:vc === 'hevc' ? 'H.265' : vc === 'avc' ? 'H.264' : cfg.codec === 'vp8' ? 'VP8' : 'VP9',
         async add(){
           if (err) throw err;
           const f = new VideoFrame(canvas, {timestamp:Math.round(n * frameUs), duration:Math.round(frameUs)});
-          try { ve.encode(f, {keyFrame:n % (fps * 2) === 0}); } finally { f.close(); }
+          try { ve.encode(f, {keyFrame:n % (fps * VX_KEY_S) === 0}); } finally { f.close(); }
           n++;
           while (ve.encodeQueueSize > 3){ await new Promise(r => setTimeout(r, 2)); if (err) throw err; }
         },
@@ -2837,7 +2857,7 @@ async function vxEncoder(canvas, W, H, fps, br, forceMR){
     const chunks = []; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     let t0 = 0, n = 0;
     mr.start(1000);
-    return {kind:mimeType.includes('mp4') ? 'mp4' : 'webm', mode:'mr', realtime:true,
+    return {kind:mimeType.includes('mp4') ? 'mp4' : 'webm', mode:'mr', realtime:true, codec:mimeType.includes('mp4') ? 'H.264' : 'VP9',
       async add(){ if (!t0) t0 = performance.now(); const w = t0 + n * 1000 / fps - performance.now(); if (w > 1) await wait(w); if (track && track.requestFrame) track.requestFrame(); n++; },
       finish(){ return new Promise(res => { mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); res(new Blob(chunks, {type:mimeType || 'video/webm'})); }; setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 1000 / fps + 60); }); },
       abort(){ try { if (mr.state !== 'inactive'){ mr.ondataavailable = null; mr.stop(); } } catch(e){} stream.getTracks().forEach(t => t.stop()); }};
@@ -2849,7 +2869,7 @@ async function vxEncoder(canvas, W, H, fps, br, forceMR){
 let vxPrefs = {q:'720', r:'r916', fps:30};
 try { const p = JSON.parse(localStorage.getItem('rotam-export')); if (p && VX_Q[p.q] && VX_R[p.r]) vxPrefs = {q:p.q, r:p.r, fps:+p.fps === 60 ? 60 : 30}; } catch(e){}
 function vxEstText(f){
-  const ms = vxEstimate(), q = VX_Q[f.q] || VX_Q['720'], mb = q.br[+f.fps === 60 ? 1 : 0] * ms / 1000 / 8 / 1e6, [W, H] = vxSize(f.q, f.r);
+  const ms = vxEstimate(), q = VX_Q[f.q] || VX_Q['720'], mb = q.br[+f.fps === 60 ? 1 : 0] * (vxApple() && window.VideoEncoder ? VX_HEVC : 1) * ms / 1000 / 8 / 1e6, [W, H] = vxSize(f.q, f.r);
   let t = `Çıktı ${W}×${H}, ${f.fps} fps · yaklaşık ${fmtClock(ms)} · ~${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
   if (isMobile() && f.q === '2160') t += '<br><b>Telefonda 4K uzun sürer, bellek yetmeyebilir; 1080p önerilir.</b>';
   else if (isMobile() && mb > 350) t += '<br><b>Dosya büyük; telefonda bellek yetmeyebilir.</b>';
@@ -2923,7 +2943,7 @@ function vxDone(out){
   const auto = !isMobile();
   if (auto) download();
   w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Video indirildi' : 'Video hazır'}</h3>
-    <p><b>${esc(name)}</b><br>${out.W}×${out.H} · ${out.fps} fps · ${fmtClock(out.ms)} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB</p>
+    <p><b>${esc(name)}</b><br>${out.W}×${out.H} · ${out.fps} fps${out.codec ? ' · ' + out.codec : ''} · ${fmtClock(out.ms)} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB</p>
     ${out.mode === 'mr' ? '<p class="hint">Bu tarayıcı hızlı kodlamayı desteklemediği için video gerçek zamanlı kaydedildi.</p>' : ''}
     <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
   const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
