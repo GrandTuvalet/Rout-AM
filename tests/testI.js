@@ -36,8 +36,8 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebK
     ok('Quantizer yoksa kare seçeneğinde quantizer yok', L.opts.every(o => !o.avc));
   }
   {
-    const {L} = await run({qp:false, ua:IPHONE}, {q:'720', r:'r916', fps:30, hq:true});
-    ok('iPhone maksimum: H.265 720p 9.6 Mbps', L.cfg.codec.startsWith('hvc1') && L.cfg.bitrate === 9.6e6, L.cfg.codec + ' ' + L.cfg.bitrate);
+    const {L} = await run({qp:true, ua:IPHONE}, {q:'720', r:'r916', fps:30, hq:true});
+    ok('iPhone maksimum: quantizer yerine H.265 720p 9.6 Mbps', L.cfg.codec.startsWith('hvc1') && L.cfg.bitrate === 9.6e6 && L.cfg.bitrateMode === 'variable', L.cfg.codec + ' ' + L.cfg.bitrate);
   }
   {
     const {L} = await run({}, {q:'720', r:'r916', fps:30});

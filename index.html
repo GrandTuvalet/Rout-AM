@@ -3014,7 +3014,8 @@ async function vxEncoder(canvas, W, H, fps, br, forceMR, noHevc, hq){
     const base = {width:W, height:H, bitrate:br, framerate:fps, latencyMode:'quality', bitrateMode:'variable'};
     const tryOne = async list => { for (const c of list){ try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) return c; } catch(e){} } return null; };
     /* Maksimum kalitede önce sabit kalite modu, olmazsa yüksek bit hızı */
-    const tryCfg = async list => (hq && await tryOne(list.map(c => ({...c, bitrateMode:'quantizer'})))) || tryOne(list);
+    /* Safari'nin quantizer desteği belirsiz (desteklerim deyip kare başı değeri yok sayabilir): Apple'da doğrudan yüksek bit hızı */
+    const tryCfg = async list => (hq && !vxApple() && await tryOne(list.map(c => ({...c, bitrateMode:'quantizer'})))) || tryOne(list);
     const big = W * H > 2.2e6, mid = W * H > 1e6;
     let kind = 'mp4', vc = 'hevc', cfg = null;
     if (vxApple() && !noHevc){
