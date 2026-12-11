@@ -96,6 +96,7 @@ svg{display:block}
 .grab{display:none}
 .head{padding:20px 22px 16px;display:grid;gap:14px;border-bottom:1px solid var(--hair)}
 .toprow{display:flex;align-items:center;gap:6px}
+.ver{align-self:center;font:600 11px var(--mono);color:var(--ink-3);padding:0 6px;white-space:nowrap;flex:none}
 .wordmark{font:800 13px/1 var(--display);font-stretch:125%;letter-spacing:.02em;margin-right:6px}
 .pill-sel{position:relative;flex:1;min-width:0}
 .pill-sel select{appearance:none;-webkit-appearance:none;width:100%;border:0;background:var(--fill);border-radius:999px;padding:7px 30px 7px 12px;font:600 12.5px var(--body);text-overflow:ellipsis;cursor:pointer}
@@ -268,6 +269,14 @@ body.tracking .toast{bottom:calc(var(--player-b) + 150px)}
 .rechud.weak .rh-acc{color:#c2410c}
 .rh-stay{font:600 12.5px var(--body);color:var(--ink);background:var(--fill);border-radius:10px;padding:7px 10px}
 .rh-act{display:flex;gap:6px;align-items:center}
+.rh-ask{display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--on-ink);border-radius:14px;padding:9px 9px 9px 12px;font:600 13px/1.3 var(--body);animation:rhAsk .35s ease-out}
+.rh-ask[hidden]{display:none}
+.rh-ask span{flex:1;min-width:0}
+.rh-ask button{border:0;border-radius:999px;height:32px;padding:0 13px;font:700 12.5px var(--body);cursor:pointer;flex:none}
+.rh-ask #rhAskNo{background:transparent;color:inherit;opacity:.75}
+.rh-ask #rhAskYes{background:var(--on-ink);color:var(--ink)}
+@keyframes rhAsk{from{transform:translateY(6px);opacity:0}}
+.dlg-chk{display:flex;gap:8px;align-items:center;font:600 13px var(--body);margin:0 0 12px;cursor:pointer}
 .rh-act #rhLoc{width:36px;padding:0;display:grid;place-items:center}
 .rh-act #rhLoc svg{width:18px;height:18px}
 .rh-end{margin-left:auto;border:0;border-radius:999px;height:36px;padding:0 20px;background:var(--ink);color:var(--on-ink);font:700 13px var(--body);cursor:pointer}
@@ -534,6 +543,7 @@ body.recording .recdot{display:block}
     <label class="chip" for="importFile">İçe aktar<input id="importFile" type="file" accept=".rotam,.json,application/zip,application/json" multiple hidden></label>
     <button class="chip" id="sampleBtn">Venedik örneği</button>
     <button class="chip" id="themeBtn">Tema</button>
+    <span class="ver" id="appVer" title="Sürüm">Rotam v0.1</span>
   </div>
 </aside>
 
@@ -573,6 +583,7 @@ body.recording .recdot{display:block}
     <div class="rechud glass" id="recHud" hidden>
       <div class="rh-top"><span class="rh-live"><i></i>Kayıt</span><b id="rhT">00:00</b><span class="rh-st"><b id="rhKm">0.00</b> km</span><span class="rh-st"><b id="rhN">0</b> durak</span><span class="rh-acc" id="rhAcc">konum bekleniyor</span></div>
       <div class="rh-stay" id="rhStay" hidden></div>
+      <div class="rh-ask" id="rhAsk" role="alertdialog" aria-live="assertive" hidden><span id="rhAskT"></span><button id="rhAskNo">Yoksay</button><button id="rhAskYes">Ekle</button></div>
       <div class="rh-act"><button class="pbtn" id="rhLoc" title="Konumuma dön" aria-label="Konumuma dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></button><button class="pbtn" id="rhMark">Burayı durak yap</button><button class="rh-end" id="rhEnd">Bitir</button></div>
     </div>
     <button class="chip glass exit-present" id="exitPresent">Çık</button>
@@ -3196,7 +3207,7 @@ $('recBtn').onclick = () => rec ? cancelRecording() : openExport();
 
 /* ---------- Canlı rota kaydı: GPS izi, otomatik durak bulma, GPX ---------- */
 const REC_KEY = 'rotam-rec', RULE_KEY = 'rotam-rec-rule';
-let recRule = {diam:100, min:5};
+let recRule = {diam:100, min:10};
 try { const r = JSON.parse(localStorage.getItem(RULE_KEY)); if (r && r.diam && r.min) recRule = r; } catch(e){}
 let REC = null;
 function recActive(){ return !!REC; }
@@ -3231,6 +3242,10 @@ function detectStays(pts, {diam = 100, minMs = 5 * 60000} = {}){
   }
   return merged;
 }
+/* Canlı kayıtta sorulan bir duraklama, yeniden hesaplanan kümeyle aynı yer mi? */
+function sameStay(a, s, diam = 100, minMs = 5 * 60000){
+  return hav([a.lat, a.lng], [s.lat, s.lng]) < diam * .75 && s.t0 <= a.t0 + minMs && s.t1 >= a.t0 - 60000;
+}
 /* Douglas–Peucker: kayıtlı izi metre toleransıyla sadeleştirir */
 function simplifyTrack(pts, tol = 6){
   if (pts.length < 3) return pts.slice();
@@ -3261,10 +3276,10 @@ function guessMode(seg, durMs){
 }
 const r5 = p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
 /* İz + duraklamalar + elle işaretlenen yerler → duraklar ve aralarındaki gerçek yollar */
-function buildFromTrack(pts, {diam = 100, minMs = 5 * 60000, marks = [], noStays = false} = {}){
+function buildFromTrack(pts, {diam = 100, minMs = 5 * 60000, marks = [], noStays = false, skip = []} = {}){
   if (!pts || pts.length < 2) return {stops:[], stays:[]};
   const rr = diam / 2, n = pts.length;
-  const stays = noStays ? [] : detectStays(pts, {diam, minMs});
+  const stays = noStays ? [] : detectStays(pts, {diam, minMs}).filter(s => !skip.some(a => sameStay(a, s, diam, minMs)));
   const idxAt = t => { let lo = 0, hi = n - 1; while (lo < hi){ const m = (lo + hi) >> 1; if (pts[m][2] < t) lo = m + 1; else hi = m; } return lo; };
   let A = stays.map(s => ({kind:'stay', i0:s.i0, i1:s.i1, lat:s.lat, lng:s.lng, arr:s.t0, dep:s.t1}));
   marks.forEach(m => {
@@ -3360,7 +3375,7 @@ const takeRule = f => { if (f && f.diam){ recRule = {diam:+f.diam, min:+f.min}; 
 /* Kayıt katmanları */
 const recLayer = L.layerGroup().addTo(map);
 let recLine = null, recMe = null, recAcc = null, recFollow = true, recTimer = null, recSaveT = null, wakeLock = null, recStaysT = 0;
-const recStore = () => { if (!REC) return; try { localStorage.setItem(REC_KEY, JSON.stringify({id:REC.id, start:REC.start, marks:REC.marks, rule:REC.rule, target:REC.target, tripId:REC.tripId, n:REC.pts.length})); } catch(e){} };
+const recStore = () => { if (!REC) return; try { localStorage.setItem(REC_KEY, JSON.stringify({id:REC.id, start:REC.start, marks:REC.marks, rule:REC.rule, target:REC.target, tripId:REC.tripId, asked:REC.asked, notify:REC.notify, n:REC.pts.length})); } catch(e){} };
 const recPersist = () => { clearTimeout(recSaveT); recSaveT = setTimeout(() => { if (REC){ IDB.put('track:' + REC.id, REC.pts.slice()).catch(() => {}); recStore(); } }, 1500); };
 async function lockScreen(){ try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch(e){ wakeLock = null; } }
 document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'visible') lockScreen(); });
@@ -3376,12 +3391,12 @@ function recHud(){
   const P = REC.pts, now = Date.now();
   $('rhT').textContent = fmtClock(now - REC.start);
   $('rhKm').textContent = fmtKm(REC.dist);
-  const stays = REC.stays || [];
+  const stays = recKept();
   $('rhN').textContent = stays.length + REC.marks.length;
   const dw = recDwell(), need = REC.rule.min * 60000;
   const el = $('rhStay');
-  const lastStay = stays[stays.length - 1], counted = !!(lastStay && lastStay.i1 >= P.length - 3);
-  if ((dw > 60000 || counted) && P.length > 2){ el.hidden = false; el.textContent = counted ? `Burada ${fmtMin(dw / 60000)} · durak sayıldı` : `Burada ${fmtMin(dw / 60000)} · ${fmtMin((need - dw) / 60000)} sonra durak`; }
+  const cur = recCurrent(), lastStay = stays[stays.length - 1], counted = !!(cur && lastStay === cur);
+  if ((dw > 60000 || counted) && P.length > 2){ el.hidden = false; el.textContent = counted ? `Burada ${fmtMin(dw / 60000)} · durak sayıldı` : dw >= need ? `Burada ${fmtMin(dw / 60000)} · durak sayılmıyor` : `Burada ${fmtMin(dw / 60000)} · ${fmtMin((need - dw) / 60000)} sonra durak sorarım`; }
   else el.hidden = true;
   $('rhAcc').textContent = REC.weak ? 'GPS zayıf' : REC.acc ? `±${Math.round(REC.acc)} m` : 'konum bekleniyor';
   $('recHud').classList.toggle('weak', !!REC.weak);
@@ -3400,7 +3415,7 @@ function recDraw(){
     if (recFollow) centerOn(L.latLng(last[0], last[1]), Math.max(map.getZoom(), 16));
   }
   recLayer.eachLayer(l => { if (l.options.stay) recLayer.removeLayer(l); });
-  (REC.stays || []).forEach((s, k) => L.marker([s.lat, s.lng], {stay:true, interactive:false, icon:L.divIcon({className:'', html:`<div class="pin">${pad2(k + 1)}</div>`, iconSize:[24,24], iconAnchor:[12,12]})}).addTo(recLayer));
+  recKept().forEach((s, k) => L.marker([s.lat, s.lng], {stay:true, interactive:false, icon:L.divIcon({className:'', html:`<div class="pin">${pad2(k + 1)}</div>`, iconSize:[24,24], iconAnchor:[12,12]})}).addTo(recLayer));
   REC.marks.forEach(m => L.marker([m.lat, m.lng], {stay:true, interactive:false, icon:L.divIcon({className:'', html:'<div class="pin sel">+</div>', iconSize:[24,24], iconAnchor:[12,12]})}).addTo(recLayer));
 }
 function onFix(pos){
@@ -3420,7 +3435,7 @@ function onFix(pos){
   if (!REC.anchor) REC.anchor = p;
   else { const da = hav(REC.anchor, p); if (da > 15){ REC.dist += da; REC.anchor = p; } }
   P.push(p);
-  if (P.length - recStaysT > 4 || !REC.stays){ REC.stays = detectStays(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000}); recStaysT = P.length; }
+  if (P.length - recStaysT > 4 || !REC.stays){ REC.stays = detectStays(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000}); recStaysT = P.length; recAskCheck(); }
   recDraw(); recHud(); recPersist();
 }
 function onGeoErr(e){
@@ -3441,6 +3456,7 @@ function stopTracking(keep){
   clearInterval(recTimer); clearTimeout(recSaveT);
   try { wakeLock && wakeLock.release(); } catch(e){} wakeLock = null;
   if (!keep){ IDB.del('track:' + REC.id); try { localStorage.removeItem(REC_KEY); } catch(e){} }
+  recNoteClose(); $('rhAsk').hidden = true;
   REC = null; recLine = recMe = recAcc = null; recLayer.clearLayers();
   document.body.classList.remove('tracking'); $('recHud').hidden = true; $('trackBtn').setAttribute('aria-pressed', 'false');
 }
@@ -3450,20 +3466,30 @@ async function startTracking(){
   const r = await askDialog({title:'Rotanı kaydet',
     body:`<p>Yürürken ya da yolculuk ederken izini kaydederim. Bir yerde yeterince kalırsan orayı otomatik durak yaparım.</p>
       ${ruleFields()}
+      ${'Notification' in window ? `<label class="dlg-chk"><input type="checkbox" name="notify" ${localStorage.getItem('rotam-rec-notify') === '0' ? '' : 'checked'}> Durak bulununca “Burayı durak olarak ekle?” bildirimi gönder</label>` : `<p class="hint">Bildirim için Rotam'ı ana ekrana ekleyip oradan aç. Uygulama açıkken soruyu ekranda gösteririm.</p>`}
       ${S.stops.length ? `<div class="dlg-seg"><label><input type="radio" name="target" value="new" checked> Yeni gezi</label><label><input type="radio" name="target" value="append"> “${esc(S.title || 'Bu gezi')}” sonuna ekle</label></div>` : ''}
       <p class="hint">Ekran açık kalırsa kayıt kesintisiz sürer. Telefon kilitlenince tarayıcı konumu durdurabilir; döndüğünde kaldığın yerden devam eder. Uzun yolculuklarda bir GPS uygulamasıyla kaydedip GPX içe aktarmak daha sağlam.</p>`,
     buttons:[{label:'Vazgeç', value:'no'}, {label:'Kaydı başlat', value:'go', primary:true}]});
   if (!r || r.k !== 'go') return;
   takeRule(r.form);
+  let notify = false;
+  if ('Notification' in window && 'notify' in r.form){
+    try { localStorage.setItem('rotam-rec-notify', r.form.notify ? '1' : '0'); } catch(e){}
+    if (r.form.notify){
+      try { if (Notification.permission === 'default') await Notification.requestPermission(); } catch(e){}
+      notify = Notification.permission === 'granted';
+      if (!notify) toast('Bildirim izni yok. Soruyu yine de ekranda gösteririm.');
+    }
+  }
   stopAnim(true); setClickAdd(false);
-  REC = {id:newId('r'), start:Date.now(), pts:[], marks:[], dist:0, rule:{...recRule}, target:r.form.target || 'new', tripId:S.id, stays:[]};
-  recStore(); beginWatch();
+  REC = {id:newId('r'), start:Date.now(), pts:[], marks:[], dist:0, rule:{...recRule}, target:r.form.target || 'new', tripId:S.id, stays:[], asked:[], notify};
+  recStore(); beginWatch(); recNoteStatus();
   toast('Kayıt başladı. Konum bekleniyor…');
 }
 async function resumeTracking(saved){
   const pts = await IDB.get('track:' + saved.id).catch(() => null) || [];
   let dist = 0, an = null; pts.forEach(p => { if (!an) an = p; else { const da = hav(an, p); if (da > 15){ dist += da; an = p; } } });
-  REC = {id:saved.id, start:saved.start, pts, marks:saved.marks || [], dist, anchor:an, rule:saved.rule || {...recRule}, target:saved.target || 'new', tripId:saved.tripId, stays:null};
+  REC = {id:saved.id, start:saved.start, pts, marks:saved.marks || [], dist, anchor:an, rule:saved.rule || {...recRule}, target:saved.target || 'new', tripId:saved.tripId, stays:null, asked:saved.asked || [], notify:!!saved.notify && 'Notification' in window && Notification.permission === 'granted'};
   REC.stays = detectStays(pts, {diam:REC.rule.diam, minMs:REC.rule.min * 60000});
 }
 async function finishTracking(){
@@ -3474,11 +3500,12 @@ async function finishTracking(){
     if (r && r.k === 'drop') stopTracking(false);
     return;
   }
-  const preview = buildFromTrack(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000, marks:REC.marks});
+  const skip = REC.asked.filter(a => a.ans === 'skip');
+  const preview = buildFromTrack(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000, marks:REC.marks, skip});
   const r = await askDialog({title:'Kaydı bitir',
     onOpen:w => w.querySelectorAll('select').forEach(x => x.onchange = () => {
       const f = w.querySelector('[name=diam]'), g = w.querySelector('[name=min]');
-      w.querySelector('#dlgN').textContent = buildFromTrack(P, {diam:+f.value, minMs:+g.value * 60000, marks:REC.marks}).stops.length;
+      w.querySelector('#dlgN').textContent = buildFromTrack(P, {diam:+f.value, minMs:+g.value * 60000, marks:REC.marks, skip}).stops.length;
     }),
     body:`<p><b>${fmtKm(REC.dist)} km</b> · ${fmtClock(P[P.length - 1][2] - P[0][2])} · <b><span id="dlgN">${preview.stops.length}</span> durak</b> bulundu.</p>${ruleFields()}<p class="hint">Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.</p>`,
     buttons:[{label:'Sil', value:'drop', danger:true}, {label:'Kayda devam', value:'go'}, {label:'Rotaya dönüştür', value:'make', primary:true}]});
@@ -3491,10 +3518,10 @@ async function finishTracking(){
   takeRule(r.form);
   const target = REC.target, tripId = REC.tripId, marks = REC.marks, pts = P.slice();
   stopTracking(false);
-  applyTrack(pts, {marks, target, tripId, title:'Kayıt · ' + new Date(pts[0][2]).toLocaleDateString('tr-TR', {day:'numeric', month:'long'})});
+  applyTrack(pts, {marks, skip, target, tripId, title:'Kayıt · ' + new Date(pts[0][2]).toLocaleDateString('tr-TR', {day:'numeric', month:'long'})});
 }
-function applyTrack(pts, {marks = [], target = 'new', tripId, title = '', noStays = false} = {}){
-  const {stops} = buildFromTrack(pts, {diam:recRule.diam, minMs:recRule.min * 60000, marks, noStays});
+function applyTrack(pts, {marks = [], skip = [], target = 'new', tripId, title = '', noStays = false} = {}){
+  const {stops} = buildFromTrack(pts, {diam:recRule.diam, minMs:recRule.min * 60000, marks, noStays, skip});
   if (!stops.length){ toast('Bu izden rota çıkarılamadı'); return null; }
   let t = target === 'append' && DB.trips.find(x => x.id === tripId);
   if (t){
@@ -3508,6 +3535,72 @@ function applyTrack(pts, {marks = [], target = 'new', tripId, title = '', noStay
   nameStops(t, stops);
   return t;
 }
+/* ---- Canlı durak sorusu ve bildirimler ---- */
+const recSame = (a, s) => sameStay(a, s, REC.rule.diam, REC.rule.min * 60000);
+/* Yoksayılanlar hariç duraklamalar */
+function recKept(){ return REC ? (REC.stays || []).filter(s => !REC.asked.some(a => a.ans === 'skip' && recSame(a, s))) : []; }
+/* Şu an içinde bulunulan duraklama (iz hâlâ orada bitiyorsa) */
+function recCurrent(){
+  if (!REC || !REC.stays || !REC.stays.length) return null;
+  const s = REC.stays[REC.stays.length - 1];
+  if (s.i1 < REC.pts.length - 6) return null;   /* duraklamalar 5 noktada bir yeniden hesaplanır */
+  return REC.asked.some(a => a.ans === 'skip' && recSame(a, s)) ? null : s;
+}
+let recAsking = null;
+function recAskCheck(){
+  if (!REC || !REC.stays || !REC.stays.length) return;
+  const s = REC.stays[REC.stays.length - 1];
+  if (s.i1 < REC.pts.length - 3) return;
+  if (REC.asked.some(a => recSame(a, s))) return;
+  const a = {lat:s.lat, lng:s.lng, t0:s.t0, ans:null};
+  REC.asked.push(a); recStore();
+  recAsk(a);
+}
+function recAsk(a){
+  recAsking = a;
+  const mins = Math.round((REC.pts[REC.pts.length - 1][2] - a.t0) / 60000);
+  $('rhAskT').textContent = `${fmtMin(mins)}'dır burada duruyorsun. Burayı durak olarak ekleyelim mi?`;
+  $('rhAsk').hidden = false;
+  try { navigator.vibrate && navigator.vibrate([40, 80, 40]); } catch(e){}
+  recNote('Burayı durak olarak ekle?', `${fmtMin(mins)}'dır ${REC.rule.diam} m içinde duruyorsun.`, {tag:'rotam-stay', requireInteraction:true, renotify:true,
+    actions:[{action:'add', title:'Ekle'}, {action:'skip', title:'Yoksay'}], data:{kind:'rotam-stay', t0:a.t0}});
+  recNoteStatus();
+}
+function recAnswer(ans, t0){
+  if (!REC) return;
+  const a = t0 != null ? REC.asked.find(x => x.t0 === t0) : recAsking;
+  if (!a) return;
+  a.ans = ans;
+  if (recAsking === a){ recAsking = null; $('rhAsk').hidden = true; }
+  recNoteClose('rotam-stay');
+  recStore(); recDraw(); recHud(); recNoteStatus();
+  toast(ans === 'add' ? 'Durak eklendi' : 'Burası durak sayılmayacak');
+}
+$('rhAskYes').onclick = () => recAnswer('add');
+$('rhAskNo').onclick = () => recAnswer('skip');
+/* Sistem bildirimi: varsa service worker üzerinden (Android'de düğmeli), yoksa düz Notification */
+function recNote(title, body, opt = {}){
+  if (!REC || !REC.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const o = {body, icon:'icons/icon-192.png', badge:'icons/favicon-64.png', lang:'tr', ...opt};
+  const plain = () => { try { const x = {...o}; delete x.actions; new Notification(title, x); } catch(e){} };
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, o)).catch(plain);
+  else plain();
+}
+function recNoteClose(tag){
+  try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.getNotifications(tag ? {tag} : {})).then(ns => ns.forEach(n => { if (tag || /^rotam-/.test(n.tag || '')) n.close(); })).catch(() => {}); } catch(e){}
+}
+/* Kilit ekranında görünen durum bildirimi (tarayıcı uyuttuğunda güncellenmez) */
+function recNoteStatus(){
+  if (!REC) return;
+  const kept = recKept(), cur = recCurrent(), n = kept.length + REC.marks.length;
+  const head = cur ? `${kept.indexOf(cur) + 2}. duraktasın` : n ? `Yoldasın · ${n} durak` : 'Yoldasın';
+  recNote('Rotam · kayıt sürüyor', `${head} · ${fmtKm(REC.dist)} km`, {tag:'rotam-rec', silent:true, renotify:false});
+}
+document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'hidden') recNoteStatus(); });
+if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => {
+  const m = e.data || {};
+  if (m.type === 'rotam-stay' && (m.action === 'add' || m.action === 'skip')) recAnswer(m.action, m.t0);
+});
 $('trackBtn').onclick = () => REC ? finishTracking() : startTracking();
 $('rhEnd').onclick = () => finishTracking();
 $('rhMark').onclick = () => {
@@ -3545,7 +3638,7 @@ $('gpxFile').onchange = async e => {
   beginWatch();
   if (r.k === 'end') finishTracking();
 })();
-window.__rotam = {glCam, mapSrc, vxVecExport, vxVecLive, TILE_SOURCES, detectStays, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate, buildTimeline, zoomRaw, faceStep, walkSVG, ICONS};
+window.__rotam = {glCam, mapSrc, vxVecExport, vxVecLive, TILE_SOURCES, detectStays, sameStay, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate, buildTimeline, zoomRaw, faceStep, walkSVG, ICONS};
 
 /* ---------- Geziler, dışa/içe aktarma, tema ---------- */
 function openTrip(t){
