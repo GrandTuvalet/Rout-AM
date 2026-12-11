@@ -2160,7 +2160,18 @@ const VX_Q = {
 const VX_HEVC = .8, VX_KEY_S = 4;
 /* Maksimum kalite: tüm kare hareket ederken (kaydırma/yakınlaşma) kodlayıcıya bit yetmeyince bloklaşma olur.
    Önce sabit kalite (quantizer) denenir; desteklenmiyorsa çok yüksek bit hızı + 2 sn anahtar kare. */
-const VX_HQ_KEY_S = 2, VX_QP = {avc:18, hevc:20, vp9:24};
+const VX_HQ_KEY_S = 2, VX_QP = {avc:22, hevc:24, vp9:28};
+/* Uyarlanır bit hızı: hareketsiz karede bit harcamaya gerek yok, kamera kayarken/yakınlaşırken tam bit hızı.
+   Hareket = kare başına ekranda kayma (mantıksal px) + yakınlaşmanın kenarlarda yarattığı kayma. */
+const VX_MOT = [{max:1, f:.25}, {max:8, f:.5}, {max:30, f:.75}, {max:Infinity, f:1}];
+function vxMotion(X, prev){
+  if (!prev || !X.cam) return 99;
+  const f = 2 ** X.cam.z, pan = Math.hypot(X.cam.p.x - prev.x, X.cam.p.y - prev.y) * f, zm = Math.abs(X.cam.z - prev.z) * .69 * Math.hypot(X.Wl, X.Hl) / 2;
+  let m = pan + zm;
+  if (X.phase === 'media') m = Math.max(m, 1);   /* fotoğraflar kendi içinde hareket ediyor */
+  return m;
+}
+const vxMotLevel = m => VX_MOT.findIndex(b => m <= b.max);
 const vxBr = (q, fps, hq) => (VX_Q[q] || VX_Q['720'])[hq ? 'hq' : 'br'][+fps > 30 ? 1 : 0];
 /* HEVC MP4'ü iPhone/Mac her yerde oynatır; Windows'ta eklenti isteyebilir, o yüzden yalnız Apple cihazlarında seç. */
 const vxApple = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent || '');
@@ -2972,7 +2983,7 @@ async function vxExportOnce(o = {}){
     const tl = buildTimeline(b => vxFitZoom(b, Wl, Hl));
     tl.segs.forEach(s => { s.P = s.g.map(p => map.project(L.latLng(p), 0)); });
     const icons = await vxIcons(TH, k);
-    enc = await vxEncoder(canvas, W, H, fps, vxBr(q, fps, o.hq), o.forceMR, o.noHevc, !!o.hq);
+    enc = await vxEncoder(canvas, W, H, fps, vxBr(q, fps, o.hq), o.forceMR, o.noHevc, !!o.hq, o.noAdapt, o.noQp);
     X = {W, H, k, Wl, Hl, fps, canvas, ctx, TH, src, tl, icons, tiles:null, wm:!!VX_Q[q].wm, follow:follows(),
       phase:'move', t:0, vt:0, frame:0, cam:null, lastSeg:-1, capSeg:-1, revealed:new Set(), shown:new Set(), prog:{}, dots:[], fx:[], bubbles:[],
       curMode:tl.segs[0].mode, mvPop:-1000, heading:0, mirror:false, flip:null, faceT:0, prevP:null, lastFx:-1000, foot:null, cap:null, pos:[S.stops[vf].lat, S.stops[vf].lng], idle:true, nums:visNums()};
@@ -2985,10 +2996,11 @@ async function vxExportOnce(o = {}){
     const dt = 1000 / fps, est = Math.max(1000, vxEstimate()), t0 = performance.now();
     while (!X.done){
       if (job.cancelled) throw new Error('cancel');
+      const pc = X.cam ? {x:X.cam.p.x, y:X.cam.p.y, z:X.cam.z} : null;
       vxStep(X, dt);
       if (X.pending){ const p = X.pending; X.pending = null; await p; }
       await vxDraw(X);
-      await enc.add();
+      await enc.add(vxMotion(X, pc));
       X.frame++;
       if (o.onProgress && (X.frame % 4 === 0 || X.done)){
         const f = X.done ? 1 : Math.min(.99, X.vt / Math.max(est, X.vt + 1500));
@@ -2998,7 +3010,7 @@ async function vxExportOnce(o = {}){
     }
     if (job.cancelled) throw new Error('cancel');
     const blob = await enc.finish();
-    return {blob, ext:enc.kind, mode:enc.mode, codec:enc.codec, frames:X.frame, W, H, fps, ms:X.vt, q, r, hq:!!o.hq, br:enc.br, brMode:enc.brMode, map:X.src.ad, vec:!!X.src.vec};
+    return {blob, ext:enc.kind, mode:enc.mode, codec:enc.codec, frames:X.frame, W, H, fps, ms:X.vt, q, r, hq:!!o.hq, br:enc.br, brMode:enc.brMode, adapt:!!enc.adapt, map:X.src.ad, vec:!!X.src.vec};
   } catch(e){
     if (enc) enc.abort();
     if (enc && enc.codec === 'H.265' && !job.cancelled && e && typeof e === 'object' && e.message !== 'cancel' && e.message !== 'tiles') try { e.hevc = true; } catch(_){}
@@ -3008,14 +3020,14 @@ async function vxExportOnce(o = {}){
     if (vxJob === job) vxJob = null;
   }
 }
-async function vxEncoder(canvas, W, H, fps, br, forceMR, noHevc, hq){
+async function vxEncoder(canvas, W, H, fps, br, forceMR, noHevc, hq, noAdapt, noQp){
   const frameUs = 1e6 / fps;
   if (!forceMR && window.VideoEncoder && window.VideoFrame){
     const base = {width:W, height:H, bitrate:br, framerate:fps, latencyMode:'quality', bitrateMode:'variable'};
     const tryOne = async list => { for (const c of list){ try { const r = await VideoEncoder.isConfigSupported(c); if (r && r.supported) return c; } catch(e){} } return null; };
     /* Maksimum kalitede önce sabit kalite modu, olmazsa yüksek bit hızı */
     /* Safari'nin quantizer desteği belirsiz (desteklerim deyip kare başı değeri yok sayabilir): Apple'da doğrudan yüksek bit hızı */
-    const tryCfg = async list => (hq && !vxApple() && await tryOne(list.map(c => ({...c, bitrateMode:'quantizer'})))) || tryOne(list);
+    const tryCfg = async list => (hq && !vxApple() && !noQp && await tryOne(list.map(c => ({...c, bitrateMode:'quantizer'})))) || tryOne(list);
     const big = W * H > 2.2e6, mid = W * H > 1e6;
     let kind = 'mp4', vc = 'hevc', cfg = null;
     if (vxApple() && !noHevc){
@@ -3038,12 +3050,28 @@ async function vxEncoder(canvas, W, H, fps, br, forceMR, noHevc, hq){
       const ve = new VideoEncoder({output:(ch, meta) => { try { muxer.addVideoChunk(ch, meta); } catch(e){ err = e; } }, error:e => { err = e; }});
       ve.configure(cfg);
       const qp = cfg.bitrateMode === 'quantizer', keyN = fps * (hq ? VX_HQ_KEY_S : VX_KEY_S);
+      /* Sabit kalitede boyut zaten harekete göre değişir. Bit hızı modunda (iPhone) hareket seviyesi değişince
+         kodlayıcı yeni bit hızıyla yeniden ayarlanır: yükselişte hemen, düşüşte 1 sn bekleyerek. */
+      const adapt = hq && !qp && !noAdapt;
+      let lvl = VX_MOT.length - 1, low = 0, sinceKey = 0, reKey = false, adaptOff = false;
       const encOpt = key => { const e = {keyFrame:key}; if (qp){ if (vc === 'avc') e.avc = {quantizer:VX_QP.avc}; else if (vc === 'hevc') e.hevc = {quantizer:VX_QP.hevc}; else e.vp9 = {quantizer:VX_QP.vp9}; } return e; };
-      return {kind, mode:'wc', realtime:false, br:cfg.bitrate, brMode:cfg.bitrateMode, codec:vc === 'hevc' ? 'H.265' : vc === 'avc' ? 'H.264' : cfg.codec === 'vp8' ? 'VP8' : 'VP9',
-        async add(){
+      return {kind, mode:'wc', realtime:false, br:cfg.bitrate, brMode:cfg.bitrateMode, get adapt(){ return adapt && !adaptOff; }, codec:vc === 'hevc' ? 'H.265' : vc === 'avc' ? 'H.264' : cfg.codec === 'vp8' ? 'VP8' : 'VP9',
+        async add(motion){
           if (err) throw err;
+          if (adapt && !adaptOff && motion != null){
+            const want = vxMotLevel(motion);
+            let next = lvl;
+            if (want > lvl){ next = want; low = 0; }
+            else if (want < lvl){ if (++low >= fps) { next = lvl - 1; low = 0; } } else low = 0;
+            if (next !== lvl){
+              try { ve.configure({...cfg, bitrate:Math.round(cfg.bitrate * VX_MOT[next].f)}); lvl = next; reKey = true; }
+              catch(e){ adaptOff = true; }
+            }
+          }
+          const key = n === 0 || reKey || ++sinceKey >= keyN;
+          if (key){ sinceKey = 0; reKey = false; }
           const f = new VideoFrame(canvas, {timestamp:Math.round(n * frameUs), duration:Math.round(frameUs)});
-          try { ve.encode(f, encOpt(n % keyN === 0)); } finally { f.close(); }
+          try { ve.encode(f, encOpt(key)); } finally { f.close(); }
           n++;
           while (ve.encodeQueueSize > 3){ await new Promise(r => setTimeout(r, 2)); if (err) throw err; }
         },
@@ -3071,7 +3099,7 @@ async function vxEncoder(canvas, W, H, fps, br, forceMR, noHevc, hq){
 let vxPrefs = {q:'1080', r:'r916', fps:30, hq:true};
 try { const p = JSON.parse(localStorage.getItem('rotam-export')); if (p && VX_Q[p.q] && VX_R[p.r]) vxPrefs = {q:p.q, r:p.r, fps:+p.fps === 60 ? 60 : 30, hq:p.hq !== false}; } catch(e){}
 function vxEstText(f){
-  const ms = vxEstimate(), mb = vxBr(f.q, f.fps, f.hq === '1') * (vxApple() && window.VideoEncoder ? VX_HEVC : 1) * ms / 1000 / 8 / 1e6, [W, H] = vxSize(f.q, f.r);
+  const ms = vxEstimate(), mb = vxBr(f.q, f.fps, f.hq === '1') * (f.hq === '1' ? .55 : 1) * (vxApple() && window.VideoEncoder ? VX_HEVC : 1) * ms / 1000 / 8 / 1e6, [W, H] = vxSize(f.q, f.r);
   let t = `Çıktı ${W}×${H}, ${f.fps} fps · yaklaşık ${fmtClock(ms)} · ~${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
   if (!mapSrc().vec) t += '<br>Bu harita resim karolarından oluşuyor; yazılar her ölçekte keskin kalsın istersen sağ üstten bir <b>vektör</b> harita seç.';
   if (f.hq !== '1') t += '<br>Küçük dosyada tüm harita hareket ederken bloklaşma görülebilir.';
@@ -3150,7 +3178,7 @@ function vxDone(out){
   w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Video indirildi' : 'Video hazır'}</h3>
     <p><b>${esc(name)}</b><br>${out.W}×${out.H} · ${out.fps} fps${out.codec ? ' · ' + out.codec : ''} · ${fmtClock(out.ms)} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB</p>
     ${out.mode === 'mr' ? '<p class="hint">Bu tarayıcı hızlı kodlamayı desteklemediği için video gerçek zamanlı kaydedildi.</p>' : ''}
-    <p class="hint vx-diag">Teknik: harita ${esc(out.map || '?')} · ${out.mode === 'wc' ? 'kare kare kodlama' : 'gerçek zamanlı kayıt'} · ${out.brMode === 'quantizer' ? 'sabit kalite' : 'hedef ' + ((out.br || 0) / 1e6).toFixed(1) + ' Mbps'} · gerçek ${(out.blob.size * 8 / Math.max(1, out.ms) / 1e3).toFixed(1)} Mbps${out.hevcFailed ? ' · H.265 olmadı, H.264 kullanıldı' : ''}</p>
+    <p class="hint vx-diag">Teknik: harita ${esc(out.map || '?')} · ${out.mode === 'wc' ? 'kare kare kodlama' : 'gerçek zamanlı kayıt'} · ${out.brMode === 'quantizer' ? 'sabit kalite' : (out.adapt ? 'uyarlanır, en çok ' : 'hedef ') + ((out.br || 0) / 1e6).toFixed(1) + ' Mbps'} · gerçek ${(out.blob.size * 8 / Math.max(1, out.ms) / 1e3).toFixed(1)} Mbps${out.hevcFailed ? ' · H.265 olmadı, H.264 kullanıldı' : ''}</p>
     <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
   const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
   const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } };

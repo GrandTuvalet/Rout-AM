@@ -11,7 +11,7 @@ function fakes({qp = true, ua = ''} = {}){
     w.VideoEncoder = class {
       static async isConfigSupported(c){ return {supported:(c.codec.startsWith('avc1.64') || c.codec.startsWith('hvc1.')) && (qp || c.bitrateMode !== 'quantizer'), config:c}; }
       constructor(o){ this.o = o; this.encodeQueueSize = 0; this.state = 'unconfigured'; }
-      configure(c){ log.cfg = c; this.state = 'configured'; }
+      configure(c){ if (!log.cfg) log.cfg = c; log.cfgs = (log.cfgs || []).concat([c]); this.state = 'configured'; }
       encode(f, o){ log.frames++; if (o.keyFrame) log.keys++; if (log.opts.length < 3) log.opts.push(o); this.o.output({type:o.keyFrame ? 'key' : 'delta', timestamp:f.timestamp}, {}); }
       async flush(){} close(){ this.state = 'closed'; }
     };
@@ -25,7 +25,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebK
   {
     const {out, L, errs} = await run({}, {q:'1080', r:'r916', fps:30, hq:true});
     ok('Maksimum kalite: önce sabit kalite (quantizer)', L.cfg.bitrateMode === 'quantizer' && out.brMode === 'quantizer');
-    ok('Her karede quantizer 18 (H.264)', L.opts.every(o => o.avc && o.avc.quantizer === 18));
+    ok('Her karede quantizer 22 (H.264)', L.opts.every(o => o.avc && o.avc.quantizer === 22));
     ok('2 saniyede bir anahtar kare', Math.abs(L.keys - Math.ceil(L.frames / 60)) <= 1, L.keys + '/' + L.frames);
     ok('Sonuçta harita bilgisi', typeof out.map === 'string' && out.vec === false, out.map);
     ok('Konsol hatası yok', !errs.length, errs.join(' | '));
@@ -42,6 +42,19 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebK
   {
     const {L} = await run({}, {q:'720', r:'r916', fps:30});
     ok('Küçük dosya: eski davranış (3 Mbps, değişken, 4 sn)', L.cfg.bitrateMode === 'variable' && L.cfg.bitrate === 3e6 && Math.abs(L.keys - Math.ceil(L.frames / 120)) <= 1);
+  }
+  {
+    const {out, L, errs} = await run({qp:false, ua:IPHONE}, {q:'720', r:'r916', fps:30, hq:true});
+    const brs = L.cfgs.map(c => c.bitrate);
+    ok('iPhone: hareket azalınca bit hızı düşürülür', brs.some(b => b < 9.6e6) && brs[0] === 9.6e6, [...new Set(brs)].join(','));
+    ok('iPhone: hareket başlayınca tam bit hızına döner', brs.slice(1).some((b, i) => b === 9.6e6 && brs[i] < b));
+    ok('Yeniden ayarda anahtar kare', L.keys >= L.cfgs.length, L.keys + '/' + L.cfgs.length);
+    ok('Sonuçta uyarlanır bilgisi', out.adapt === true);
+    ok('Konsol hatası yok (uyarlanır)', !errs.length, errs.join(' | '));
+  }
+  {
+    const {L} = await run({qp:false, ua:IPHONE}, {q:'720', r:'r916', fps:30, hq:true, noAdapt:true});
+    ok('noAdapt: tek ayar', L.cfgs.length === 1);
   }
   /* Arayüz: bitişte teknik satır */
   {
