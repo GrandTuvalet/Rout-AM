@@ -3,7 +3,7 @@
   "private": true,
   "description": "Rotam (index.html) için jsdom duman testleri",
   "scripts": {
-    "test": "node testA.js && node testB.js && node testC.js && node testD.js && node testE.js && node testF.js && node testG.js && node testH.js",
+    "test": "node testA.js && node testB.js && node testC.js && node testD.js && node testE.js && node testF.js && node testG.js && node testH.js && node testI.js",
     "test:player": "node testA.js",
     "test:media": "node testB.js",
     "test:tracking": "node testC.js",

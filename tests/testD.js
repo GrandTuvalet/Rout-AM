@@ -60,8 +60,8 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
     ok('Kaydet: dışa aktarma diyalogu açılır', /dışa aktar/i.test($('dlgT').textContent));
     const qs = [...d.querySelectorAll('#dlg input[name=q]')].map(x => x.value);
     ok('Kalite seçenekleri 720p/1080p/4K', qs.join(',') === '720,1080,2160', qs.join(','));
-    ok('Varsayılan 720p ve 9:16, 30 fps', d.querySelector('#dlg input[name=q]:checked').value === '720' && d.querySelector('#dlg [name=r]').value === 'r916' && d.querySelector('#dlg [name=fps]').value === '30');
-    ok('Tahmin satırı boyutu gösterir', /720×1280.*~\d+(\.\d)? MB/.test($('vxEst').innerHTML) && !/~\d{4,} MB/.test($('vxEst').innerHTML), $('vxEst').textContent);
+    ok('Varsayılan 1080p, 9:16, 30 fps, maksimum kalite', d.querySelector('#dlg input[name=q]:checked').value === '1080' && d.querySelector('#dlg [name=r]').value === 'r916' && d.querySelector('#dlg [name=fps]').value === '30' && d.querySelector('#dlg [name=hq]').value === '1');
+    ok('Tahmin satırı boyutu gösterir', /1080×1920.*~\d+(\.\d)? MB/.test($('vxEst').innerHTML) && !/~\d{4,} MB/.test($('vxEst').innerHTML), $('vxEst').textContent);
     ok('Ekran kaydı yoksa eski yöntem düğmesi gizli', !d.querySelector('#dlg .btn-l'));
     d.querySelector('#dlg input[name=q][value="1080"]').checked = true;
     const rs = d.querySelector('#dlg [name=r]'); rs.value = 'r169'; rs.dispatchEvent(new w.Event('change', {bubbles:true}));
@@ -76,7 +76,7 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
     ok('WebCodecs H.264 1920×1080 60fps', L.cfg && L.cfg.codec.startsWith('avc1.64') && L.cfg.width === 1920 && L.cfg.height === 1080 && L.cfg.framerate === 60, JSON.stringify(L.cfg));
     ok('MP4 muxer kullanıldı', L.muxer && L.muxer.video.codec === 'avc' && L.finalized === L.frames, L.finalized + '/' + L.frames);
     ok('Kare sayısı süreyle uyumlu (10 sn + duraklar + kapanış)', L.frames > 60 * 11 && L.frames < 60 * 20, L.frames + ' kare');
-    ok('Her 4 saniyede bir anahtar kare', Math.abs(L.keys - Math.ceil(L.frames / 240)) <= 1, L.keys + '');
+    ok('Maksimum kalitede her 2 saniyede bir anahtar kare', Math.abs(L.keys - Math.ceil(L.frames / 120)) <= 1, L.keys + '');
     const vt = L.tiles.slice(t0);
     ok('Karolar CORS ile istendi', vt.length > 0 && vt.every(t => t.cors === 'anonymous'), vt.length + ' karo');
     ok('1080p filigransız', !L.texts.includes('Rotam'));
