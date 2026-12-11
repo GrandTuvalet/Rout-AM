@@ -54,6 +54,7 @@ function synth(){
     $('trackBtn').click(); await sleep(60);
     ok('Başlat iletişim kutusu açılır', !$('dlg').hidden && /Rotanı kaydet/.test($('dlg').textContent));
     $('dlg').querySelector('select[name=min]').value = '5';
+    { const nw = $('dlg').querySelector('input[name=target][value=new]'); if (nw) nw.checked = true; }
     $('dlg').querySelector('.btn-p').click(); await sleep(60);
     ok('Kayıt başlar: HUD görünür, oynatıcı gizli', !$('recHud').hidden && d.body.classList.contains('tracking') && typeof cb === 'function');
     const P = synth();
