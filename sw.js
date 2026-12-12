@@ -17,7 +17,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(r.url);
   if (r.mode === 'navigate' || (u.origin === location.origin && /\/(index\.html)?$/.test(u.pathname))){
     e.respondWith(fetch(r).then(res => {
-      if (res.ok){ const cp = res.clone(); caches.open(V).then(c => c.put('./index.html', cp)); }
+      if (res.ok && /\/(index\.html)?$/.test(u.pathname)){ const cp = res.clone(); caches.open(V).then(c => c.put('./index.html', cp)); }
       return res;
     }).catch(() => caches.match('./index.html').then(m => m || caches.match('./'))));
     return;
