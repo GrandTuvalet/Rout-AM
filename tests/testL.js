@@ -1,4 +1,4 @@
-/* testL: telefon ana ekranı, görünüm geçişleri (geçmiş), + menüsü, tam ekran takip, ayarlar, eski GPS kayıtlarının taşınması */
+/* testL: ana ekran (telefon ve bilgisayar), görünüm geçişleri (geçmiş), + menüsü, tam ekran takip, ayarlar, eski GPS kayıtlarının taşınması */
 const {boot, sleep} = require('./harness');
 const store = () => JSON.stringify({current:'tB', trips:[
   {v:4, id:'tB', title:'Bologna', stops:[
@@ -106,12 +106,14 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
     ok('Eski GPS sayfası kayıtları rotalara eklendi', T.trips.some(t => t.title === 'Sabah yürüyüşü' && t.stops.length >= 2) && !w.localStorage.getItem('rotam-gps-kayitlar'), T.trips.map(t => t.title).join(','));
     ok('Konsol hatası yok (açılış)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
-  // ---- masaüstü değişmez ----
+  // ---- bilgisayarda da aynı akış ----
   {
-    const {d, $, errs} = boot({store:store()}); await sleep(600);
-    ok('Masaüstünde ana ekran ve ayarlar yok, + yok', !$('home') && !$('setPg') && !$('addTile') && !d.body.classList.contains('v-home'));
-    ok('Masaüstünde gezi seçici duruyor', !!$('tripSel') && $('tripSel').options.length === 2);
-    ok('Konsol hatası yok (masaüstü)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
+    const {d, w, $, errs} = boot({store:store()}); await sleep(600);
+    ok('Bilgisayarda da ana ekranla açılır', d.body.classList.contains('v-home') && !!$('home') && !!$('setPg'));
+    $('hmLast').querySelector('[data-open]').click(); await sleep(40);
+    ok('Bilgisayarda da + ve menü', !!$('addTile') && !!$('menuBtn') && w.history.state.rv === 'editor');
+    ok('Alt düğme satırı (taşan) gizli', /\.mapctl,\.foot\{display:none!important\}/.test(d.documentElement.outerHTML));
+    ok('Konsol hatası yok (bilgisayar)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
   const bad = R.filter(r => r[0] === 'FAIL').length;

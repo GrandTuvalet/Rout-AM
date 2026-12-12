@@ -88,19 +88,17 @@ function synth(){
     $('exportBtn').click(); await sleep(50);
     ok('Konsol hatası yok (canlı)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
-  // ---- yarım kalan kayıt ----
+  // ---- yarım kalan kayıt: yeniden açılınca soru sormadan takip ekranında sürer ----
   {
     let cb = null;
     const P = synth().slice(0, 120);
+    /* izi IDB'ye koy (önceki oturumdan kalmış gibi) */
+    await new Promise(r => { const q = indexedDB.open('rotam-media', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => { const tx = q.result.transaction('files', 'readwrite'); tx.objectStore('files').put(P, 'track:rX'); tx.oncomplete = () => { q.result.close(); r(); }; }; });
     const {d, w, $, errs} = boot({mobile:false, geo:{watchPosition(s){ cb = s; return 1; }, clearWatch(){}}, pre: w => {
       w.localStorage.setItem('rotam-rec', JSON.stringify({id:'rX', start:P[0][2], marks:[], rule:{diam:100, min:5}, target:'new'}));
     }});
-    await sleep(100);
-    // izi IDB'ye koy (önceki oturumdan kalmış gibi)
-    await new Promise(r => { const q = w.indexedDB.open('rotam-media', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => { const tx = q.result.transaction('files', 'readwrite'); tx.objectStore('files').put(P, 'track:rX'); tx.oncomplete = r; }; });
     await sleep(900);
-    ok('Yeniden açılışta yarım kayıt sorulur (masaüstü; telefonda doğrudan takip ekranı, testL)', !$('dlg').hidden && /Yarım kalan/.test($('dlg').textContent));
-    $('dlg').querySelector('.btn-p').click(); await sleep(150);
+    ok('Yeniden açılışta soru yok, doğrudan takip ekranı', $('dlg').hidden && d.body.classList.contains('takip'));
     ok('Devam: önceki iz yüklenir ve kayıt sürer', d.body.classList.contains('tracking') && parseFloat($('rhKm').textContent) > 0.5 && typeof cb === 'function', $('rhKm').textContent + ' km');
     ok('Konsol hatası yok (devam)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
