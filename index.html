@@ -714,6 +714,13 @@ body.anim-on .menu-btn,body.anim-on .home-btn{opacity:0;pointer-events:none}
   .hm-card:hover,.hm-last:hover{border-color:color-mix(in srgb,var(--ink) 25%,transparent)}
   .dm-it:hover,.as-it:hover{background:var(--fill)}
 }
+/* Tablet ve dar pencere: panel daralır, oynatıcı etiketleri gizlenir; hiçbir şey çerçeveden taşmaz */
+@media (min-width:761px) and (max-width:1100px){
+  :root{--panel-w:340px;--vis-left:372px}
+  .pl .t{display:none}
+  .pl{padding:0 11px}
+  .player{max-width:calc(100% - var(--vis-left) - 16px)}
+}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
