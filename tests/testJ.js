@@ -51,6 +51,7 @@ function synth(){
     ok('Varsayılan kural 100 m / 10 dk', dl.querySelector('select[name=diam]').value === '100' && dl.querySelector('select[name=min]').value === '10');
     ok('Bildirim seçeneği var ve işaretli', !!dl.querySelector('input[name=notify]') && dl.querySelector('input[name=notify]').checked);
     dl.querySelector('select[name=min]').value = '5';
+    { const nw = dl.querySelector('input[name=target][value=new]'); if (nw) nw.checked = true; }
     dl.querySelector('.btn-p').click(); await sleep(80);
     ok('Bildirim izni istendi ve verildi', w.Notification.permission === 'granted');
     ok('Kilit ekranı durum bildirimi gönderildi', notes.some(n => n.tag === 'rotam-rec' && /Yoldasın/.test(n.body)), JSON.stringify(notes.map(n => n.body)));
@@ -97,6 +98,7 @@ function synth(){
     $('trackBtn').click(); await sleep(60);
     ok('Bildirim yoksa ana ekran ipucu', !$('dlg').querySelector('input[name=notify]') && /ana ekrana ekleyip/.test($('dlg').textContent));
     $('dlg').querySelector('select[name=min]').value = '5';
+    { const nw = $('dlg').querySelector('input[name=target][value=new]'); if (nw) nw.checked = true; }
     $('dlg').querySelector('.btn-p').click(); await sleep(60);
     synth().slice(0, 100).forEach(p => cb({coords:{latitude:p[0], longitude:p[1], accuracy:8}, timestamp:p[2]})); await sleep(40);
     ok('Bildirim olmadan da ekranda sorar', !$('rhAsk').hidden);
