@@ -1,4 +1,4 @@
-/* testK: sade mobil arayüz (merdiven menü, gizlenen düğmeler, alttaki atıflar) ve "Beni takip et" (son duraktan sonra takip) */
+/* testK: sade mobil arayüz (yumuşak menü, gizlenen düğmeler, alttaki atıflar) ve "Beni takip et" (son duraktan sonra takip) */
 const {boot, sleep} = require('./harness');
 const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -25,38 +25,29 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
     ok('Mobilde "mobil görünüm" (Sunum) düğmesi gizli', /#presentBtn\{display:none!important\}|#presentBtn\{display:none/.test(mob) || /,#presentBtn\{display:none!important\}/.test(mob));
     ok('Mobilde alt çubuk, harita seçici ve ipucu gizli', /\.mapctl,\.foot,\.find-acts label,\.drag-hint/.test(mob));
     ok('Atıf ekranın en altında (leaflet-bottom 0)', /\.leaflet-bottom\{bottom:0\}/.test(mob) && !/leaflet-bottom\{bottom:calc\(var\(--sheet-h\)/.test(html));
-    ok('Merdiven sallanma ve basamak açılma animasyonu', /@keyframes ladSwing/.test(html) && /\.ladder\.open \.rung\{transform:none/.test(html) && /rotateX\(-96deg\)/.test(html));
+    ok('Menü yaylanarak açılır, öğeler sırayla belirir', /\.dropm\.open\{opacity:1;transform:none/.test(html) && /var\(--k,0\) \* 28ms/.test(html) && !/ladSwing/.test(html));
   }
-  // ---- merdiven menü (mobil) ----
+  // ---- yumuşak menü (mobil) ----
   {
     const {d, w, $, errs} = boot({mobile:true, store:store()}); await sleep(600);
-    const lad = $('ladder'), btn = $('menuBtn');
-    ok('Menü düğmesi ve merdiven var, başta kapalı', !!btn && !!lad && !lad.classList.contains('open') && btn.getAttribute('aria-expanded') === 'false');
+    $('home').querySelector('[data-open]').click(); await sleep(40);
+    const dm = $('dropm'), btn = $('menuBtn');
+    ok('Menü düğmesi ve menü var, başta kapalı', !!btn && !!dm && !dm.classList.contains('open') && btn.getAttribute('aria-expanded') === 'false');
     ok('Telefonda dolu gezide panel küçük (peek) açılır', d.documentElement.style.getPropertyValue('--sheet-h') !== '' && !d.body.classList.contains('sheet-full'));
     btn.click(); await sleep(30);
-    ok('Düğmeye basınca merdiven açılır ve sallanır', lad.classList.contains('open') && lad.classList.contains('swing') && btn.getAttribute('aria-expanded') === 'true');
-    ok('8 basamak, sırayla açılma gecikmesi (--i)', lad.querySelectorAll('.rung').length === 8 && [...lad.querySelectorAll('.rung')].every((r, k) => r.style.getPropertyValue('--i') === String(k)));
-    ok('Harita basamağı mevcut seçimi gösterir', $('lgTile').value === $('tileSel').value && $('lgTileT').textContent.length > 0, $('lgTileT').textContent);
+    ok('Düğmeye basınca menü açılır', dm.classList.contains('open') && btn.getAttribute('aria-expanded') === 'true');
+    ok('Harita stilleri menüde, seçili olan işaretli', dm.querySelectorAll('[data-tile]').length > 3 && dm.querySelector(`[data-tile="${$('tileSel').value}"]`).getAttribute('aria-pressed') === 'true');
+    ok('Paylaş, Ayarlar, Rotayı sil', ['share', 'settings', 'del'].every(g => dm.querySelector(`[data-go="${g}"]`)));
     d.body.dispatchEvent(new w.Event('pointerdown', {bubbles:true})); await sleep(20);
-    ok('Dışarı dokununca kapanır', !lad.classList.contains('open'));
+    ok('Dışarı dokununca kapanır', !dm.classList.contains('open'));
     btn.click(); await sleep(20);
     d.dispatchEvent(new w.KeyboardEvent('keydown', {key:'Escape', bubbles:true})); await sleep(20);
-    ok('Esc ile kapanır', !lad.classList.contains('open'));
+    ok('Esc ile kapanır', !dm.classList.contains('open'));
     btn.click(); await sleep(20);
-    lad.querySelector('[data-go="clickAdd"]').click(); await sleep(30);
-    ok('"Haritadan ekle" basamağı çalışır ve menüyü kapatır', $('clickAdd').getAttribute('aria-pressed') === 'true' && !lad.classList.contains('open'));
-    btn.click(); await sleep(20);
-    ok('Basamak açık durumu yansıtır', lad.querySelector('[data-go="clickAdd"]').getAttribute('aria-pressed') === 'true');
-    btn.click(); await sleep(20);
-    $('clickAdd').click(); await sleep(20);
-    const th0 = d.documentElement.dataset.theme || '';
-    btn.click(); await sleep(20); lad.querySelector('[data-go="theme"]').click(); await sleep(30);
-    ok('"Tema" basamağı temayı değiştirir', (d.documentElement.dataset.theme || '') !== th0, th0 + '→' + d.documentElement.dataset.theme);
-    btn.click(); await sleep(20);
-    const sel = $('lgTile'); sel.value = 'sat'; sel.dispatchEvent(new w.Event('change', {bubbles:true})); await sleep(40);
-    ok('Harita basamağından görünüm değişir', $('tileSel').value === 'sat' && !lad.classList.contains('open') && /Uydu/.test($('lgTileT').textContent), $('lgTileT').textContent);
+    dm.querySelector('[data-tile="sat"]').click(); await sleep(40);
+    ok('Menüden harita stili değişir', $('tileSel').value === 'sat' && dm.querySelector('[data-tile="sat"]').getAttribute('aria-pressed') === 'true');
     $('exportBtn').classList.add('due'); await sleep(20);
-    ok('Yedek hatırlatıcısı menü düğmesinde de görünür', btn.classList.contains('due') && $('lgExport').classList.contains('due'));
+    ok('Yedek hatırlatıcısı menü düğmesinde de görünür', btn.classList.contains('due'));
     ok('Konsol hatası yok (menü)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
   // ---- Beni takip et: son duraktan sonra devam ----
@@ -66,10 +57,9 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
     const {d, w, $, errs} = boot({mobile:true, store:store(), geo}); await sleep(600);
     Object.defineProperty(w, 'isSecureContext', {value:true});
     ok('Arama yanında "Beni takip et" düğmesi', /Beni takip et/.test($('trackBtn').textContent));
-    $('menuBtn').click(); await sleep(20);
-    $('ladder').querySelector('[data-go="track"]').click(); await sleep(60);
+    $('trackBtn').click(); await sleep(60);
     const dl = $('dlg');
-    ok('Menüden "Beni takip et" iletişim kutusunu açar', !dl.hidden && /Beni takip et/.test(dl.querySelector('h3').textContent));
+    ok('"Beni takip et" iletişim kutusunu açar', !dl.hidden && /Beni takip et/.test(dl.querySelector('h3').textContent));
     const ap = dl.querySelector('input[name=target][value=append]');
     ok('Varsayılan: son duraktan sonra devam et', !!ap && ap.checked && /San Luca/.test(ap.parentNode.textContent) && /3 durak kalır/.test(ap.parentNode.textContent));
     ok('Yeni gezi seçeneği de var', !!dl.querySelector('input[name=target][value=new]'));
@@ -78,14 +68,12 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
     ok('Öneri açıklaması', /10 dk öneririm/.test(dl.textContent) && /5 dk seç/.test(dl.textContent));
     dl.querySelector('.btn-p').click(); await sleep(60);
     ok('Takip başlar, bilgi notu', !$('recHud').hidden && typeof cb === 'function' && /son durağından sonra/.test($('toast').textContent), $('toast').textContent);
-    $('menuBtn').click(); await sleep(20);
-    ok('Menüde "Takibi bitir" görünür', $('lgTrackT').textContent === 'Takibi bitir' && $('ladder').querySelector('[data-go="track"]').getAttribute('aria-pressed') === 'true');
-    $('menuBtn').click(); await sleep(20);
+    ok('Düğme "Takibi bitir" olur', $('trackBtn').getAttribute('aria-pressed') === 'true');
     const P = synth(44.4796, 11.2983);
     P.forEach(p => cb({coords:{latitude:p[0], longitude:p[1], accuracy:8}, timestamp:p[2]})); await sleep(80);
     ok('Duraklamada "Burayı durak olarak ekle?" sorulur', !$('rhAsk').hidden || /durak/.test($('rhAskT').textContent));
     $('rhEnd').click(); await sleep(60);
-    [...$('dlg').querySelectorAll('button')].find(b => /Rotaya/.test(b.textContent)).click(); await sleep(400);
+    [...$('dlg').querySelectorAll('button')].find(b => /rotaya/i.test(b.textContent)).click(); await sleep(400);
     const names = [...d.querySelectorAll('.st-name')].map(i => i.value);
     ok('Takip kapandı', $('recHud').hidden && cleared);
     ok('Elle eklenen 3 durak yerinde, yenileri sonra geldi', names[0] === 'Piazza Maggiore' && names[1] === 'Due Torri' && names[2] === 'San Luca' && names.length >= 5, names.join(' | '));
@@ -110,7 +98,7 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
     $('dlg').querySelector('.btn-p').click(); await sleep(60);
     synth(44.4939, 11.3426).forEach(p => cb({coords:{latitude:p[0], longitude:p[1], accuracy:8}, timestamp:p[2]})); await sleep(60);
     $('rhEnd').click(); await sleep(60);
-    [...$('dlg').querySelectorAll('button')].find(b => /Rotaya/.test(b.textContent)).click(); await sleep(400);
+    [...$('dlg').querySelectorAll('button')].find(b => /rotaya/i.test(b.textContent)).click(); await sleep(400);
     const T = JSON.parse(w.localStorage.getItem('rotam-trips-v1') || '{}');
     ok('Boş yeni gezi kayıtla doldu (fazladan gezi yok)', T.trips.length === 2 && T.trips[0].stops.length >= 3 && T.trips[1].id === 'tB', T.trips.map(t => t.stops.length).join(','));
     ok('Konsol hatası yok (boş gezi)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));

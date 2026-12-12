@@ -85,7 +85,7 @@ function synth(){
     ok('Cevaplar yerelde saklanır', saved.asked.length === 3 && saved.asked.map(a => a.ans).join() === 'skip,add,add', JSON.stringify(saved.asked.map(a => a.ans)));
     $('rhEnd').click(); await sleep(60);
     ok('Bitir özeti yoksayılanı saymaz (4 durak)', /4 durak/.test($('dlg').textContent), $('dlg').querySelector('p').textContent);
-    [...$('dlg').querySelectorAll('button')].find(b => /Rotaya/.test(b.textContent)).click(); await sleep(400);
+    [...$('dlg').querySelectorAll('button')].find(b => /rotaya/i.test(b.textContent)).click(); await sleep(400);
     ok('Rota 4 durakla oluştu', d.querySelectorAll('.station').length === 4, d.querySelectorAll('.station').length + '');
     ok('Kayıt bitince soru gizli', $('rhAsk').hidden && $('recHud').hidden);
     ok('Konsol hatası yok (canlı)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
