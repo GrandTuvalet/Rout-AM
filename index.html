@@ -235,7 +235,7 @@ body.dragging-list{-webkit-user-select:none;user-select:none}
 
 .foot{border-top:1px solid var(--hair);padding:12px 22px calc(12px + var(--sab));display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .foot::-webkit-scrollbar{display:none}
-.chip{border:1px solid var(--hair);background:transparent;border-radius:999px;height:32px;padding:0 13px;font:600 12px var(--body);white-space:nowrap;display:flex;align-items:center;flex:none;color:var(--ink-2);cursor:pointer}
+.chip{text-decoration:none;border:1px solid var(--hair);background:transparent;border-radius:999px;height:32px;padding:0 13px;font:600 12px var(--body);white-space:nowrap;display:flex;align-items:center;flex:none;color:var(--ink-2);cursor:pointer}
 .chip:hover{border-color:var(--ink);color:var(--ink)}
 .chip.due{position:relative}
 .chip.due::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--danger)}
@@ -533,7 +533,7 @@ body.recording .recdot{display:block}
       <input id="q" type="search" placeholder="Durak ekle: yer, adres, kafe" autocomplete="off" enterkeyhint="search" aria-label="Durak ara">
       <div id="results" class="glass" hidden></div>
     </div>
-    <div class="find-acts"><button class="chip trackchip" id="trackBtn" aria-pressed="false"><span class="rdot"></span><span class="t-off">Rotamı kaydet</span><span class="t-on">Kaydı bitir</span></button><label class="chip" for="gpxFile">GPX içe aktar<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden></label></div>
+    <div class="find-acts"><button class="chip trackchip" id="trackBtn" aria-pressed="false"><span class="rdot"></span><span class="t-off">Rotamı kaydet</span><span class="t-on">Kaydı bitir</span></button><a class="chip" id="gpsPageBtn" href="kayit.html">GPS takip ekranı</a><label class="chip" for="gpxFile">GPX içe aktar<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden></label></div>
     <p class="hint">Sırayı değiştirmek için durağı <b>⋮⋮</b> simgesinden tutup sürükle. Yolu değiştirmek için <b>Yol</b>'a bas.</p>
   </div>
   <div id="list"></div>
@@ -584,7 +584,7 @@ body.recording .recdot{display:block}
       <div class="rh-top"><span class="rh-live"><i></i>Kayıt</span><b id="rhT">00:00</b><span class="rh-st"><b id="rhKm">0.00</b> km</span><span class="rh-st"><b id="rhN">0</b> durak</span><span class="rh-acc" id="rhAcc">konum bekleniyor</span></div>
       <div class="rh-stay" id="rhStay" hidden></div>
       <div class="rh-ask" id="rhAsk" role="alertdialog" aria-live="assertive" hidden><span id="rhAskT"></span><button id="rhAskNo">Yoksay</button><button id="rhAskYes">Ekle</button></div>
-      <div class="rh-act"><button class="pbtn" id="rhLoc" title="Konumuma dön" aria-label="Konumuma dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></button><button class="pbtn" id="rhMark">Burayı durak yap</button><button class="rh-end" id="rhEnd">Bitir</button></div>
+      <div class="rh-act"><button class="pbtn" id="rhLoc" title="Konumuma dön" aria-label="Konumuma dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></button><button class="pbtn" id="rhMark">Burayı durak yap</button><button class="pbtn" id="rhPage">Takip ekranı</button><button class="rh-end" id="rhEnd">Bitir</button></div>
     </div>
     <button class="chip glass exit-present" id="exitPresent">Çık</button>
     <div class="toast glass" id="toast" hidden></div>
@@ -3611,6 +3611,13 @@ $('rhMark').onclick = () => {
   toast('Bu nokta durak olarak işaretlendi');
 };
 $('rhLoc').onclick = () => { recFollow = true; recDraw(); };
+/* GPS takip ekranına (kayit.html) geç: iz önce diske yazılır, takip ekranı kaldığı yerden sürdürür */
+async function goGpsPage(){
+  if (REC){ clearTimeout(recSaveT); try { await IDB.put('track:' + REC.id, REC.pts.slice()); } catch(e){} recStore(); if (REC.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(REC.watch); }
+  save(); setTimeout(() => { location.href = 'kayit.html'; }, 80);
+}
+$('rhPage').onclick = goGpsPage;
+$('gpsPageBtn').onclick = e => { e.preventDefault(); goGpsPage(); };
 map.on('dragstart', () => { if (REC) recFollow = false; });
 $('gpxFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -3628,6 +3635,37 @@ $('gpxFile').onchange = async e => {
 /* Sayfa yenilendiyse yarım kalan kaydı sor */
 (async () => {
   let saved = null; try { saved = JSON.parse(localStorage.getItem(REC_KEY)); } catch(e){}
+  /* GPS takip ekranından gelindi: #devam = kayda burada devam, #kaydet = kaydı geziye dönüştür, #aktar=ID = eski takip kaydını geziye dönüştür */
+  const hand = (location.hash || '').slice(1);
+  if (/^(devam|kaydet|aktar=)/.test(hand)){
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    await wait(300);
+    if (hand.startsWith('aktar=')){
+      const id = decodeURIComponent(hand.slice(6));
+      let list = []; try { list = JSON.parse(localStorage.getItem('rotam-gps-kayitlar')) || []; } catch(e){}
+      const g = list.find(x => x.id === id);
+      if (g){
+        const pts = (g.segs || []).flat().map(p => [p[0], p[1], p[2]]);
+        if (pts.length >= 2 && applyTrack(pts, {title:g.name || 'GPS kaydı'})){ try { localStorage.setItem('rotam-gps-kayitlar', JSON.stringify(list.filter(x => x.id !== id))); } catch(e){} }
+        else toast('Bu kayıtta yeterli konum yok');
+      }
+      if (!saved || !saved.id) return;
+    }
+    if (saved && saved.id && !hand.startsWith('aktar=')){
+      await resumeTracking(saved);
+      if (hand === 'kaydet'){
+        if (REC.pts.length < 2){ stopTracking(false); toast('Rota için yeterli konum yoktu, kayıt silindi'); return; }
+        const skip = REC.asked.filter(a => a.ans === 'skip'), target = REC.target, tripId = REC.tripId, marks = REC.marks, pts = REC.pts.slice();
+        stopTracking(false);
+        applyTrack(pts, {marks, skip, target, tripId, title:'Kayıt · ' + new Date(pts[0][2]).toLocaleDateString('tr-TR', {day:'numeric', month:'long'})});
+        if (isMobile()) setSheet('half');
+        return;
+      }
+      beginWatch(); toast('Kayıt sürüyor. Takip ekranına dönmek için “Takip ekranı”.');
+      return;
+    }
+    if (!saved || !saved.id) return;
+  }
   if (!saved || !saved.id) return;
   await wait(600);
   const r = await askDialog({title:'Yarım kalan kayıt', body:`<p>${hhmm(saved.start)} saatinde başlayan bir rota kaydın var.</p>`,

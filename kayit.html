@@ -3,197 +3,335 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#111">
+<meta name="theme-color" content="#0b0b0c">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Rotam · GPS Kayıt</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Rotam · GPS takip</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <style>
-:root{--g:rgba(255,255,255,.82);--t:#111;--m:#666;--a:#e5484d;--b:rgba(0,0,0,.08)}
-@media (prefers-color-scheme:dark){:root{--g:rgba(28,28,30,.82);--t:#f2f2f2;--m:#9a9a9a;--b:rgba(255,255,255,.1)}}
+:root{--g:rgba(22,22,24,.78);--t:#f4f4f5;--m:#a1a1aa;--a:#ff453a;--blue:#0a84ff;--b:rgba(255,255,255,.1)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;font-family:-apple-system,system-ui,sans-serif;color:var(--t);background:#ddd;overflow:hidden}
+html,body{height:100%;font-family:-apple-system,system-ui,sans-serif;color:var(--t);background:#0b0b0c;overflow:hidden;-webkit-user-select:none;user-select:none}
 #map{position:fixed;inset:0}
-.glass{background:var(--g);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--b);border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.15)}
-#top{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:500;padding:10px 14px;display:flex;align-items:center;gap:10px}
-#top a{color:var(--t);text-decoration:none;font-weight:600;font-size:15px}
-#gps{margin-left:auto;font-size:12px;color:var(--m);display:flex;align-items:center;gap:6px}
-#gps i{width:8px;height:8px;border-radius:50%;background:#aaa;display:inline-block}
-#gps.ok i{background:#30a46c}#gps.bad i{background:var(--a)}
-#panel{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:500;padding:14px}
-#stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-bottom:12px}
-#stats b{display:block;font-size:24px;font-variant-numeric:tabular-nums;font-weight:700}
-#stats span{font-size:11px;color:var(--m);text-transform:uppercase;letter-spacing:.05em}
+#map.raster canvas{filter:invert(1) hue-rotate(180deg) grayscale(1) brightness(.78) contrast(.92)}
+.glass{background:var(--g);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--b);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#top{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:5;display:flex;gap:8px;align-items:center}
+.pill{border-radius:999px;height:40px;padding:0 15px;display:flex;align-items:center;gap:7px;font:600 14px -apple-system,system-ui,sans-serif;color:var(--t);border:1px solid var(--b);text-decoration:none}
+#back{cursor:pointer}
+#gps{margin-left:auto;font-size:12px;color:var(--m);font-weight:500}
+#gps i{width:8px;height:8px;border-radius:50%;background:#71717a;display:inline-block}
+#gps.ok i{background:#30d158}#gps.weak i{background:#ff9f0a}#gps.bad i{background:var(--a)}
+#loc{position:fixed;right:12px;z-index:5;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:var(--t);bottom:calc(env(safe-area-inset-bottom) + 232px);cursor:pointer}
+#loc.on{color:var(--blue)}
+#loc svg{width:22px;height:22px}
+#panel{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:5;border-radius:26px;padding:16px 14px 14px}
+#live{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--m);margin-bottom:6px}
+#live i{width:9px;height:9px;border-radius:50%;background:var(--a);animation:bl 1.4s infinite}
+@keyframes bl{50%{opacity:.25}}
+#big{font-size:46px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+#big small{font-size:18px;color:var(--m);font-weight:600;margin-left:4px}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 14px}
+#stats div{background:rgba(255,255,255,.06);border-radius:14px;padding:9px 10px}
+#stats b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+#stats span{font-size:11px;color:var(--m)}
 .row{display:flex;gap:8px}
-button{flex:1;border:0;border-radius:14px;padding:14px 8px;font:600 16px -apple-system,system-ui,sans-serif;background:rgba(127,127,127,.16);color:var(--t)}
+button{flex:1;border:0;border-radius:16px;height:52px;font:650 16px -apple-system,system-ui,sans-serif;background:rgba(255,255,255,.1);color:var(--t);cursor:pointer}
 button.p{background:var(--a);color:#fff}
-button:disabled{opacity:.4}
-#msg{font-size:12px;color:var(--m);text-align:center;margin-top:8px;min-height:15px}
-#list{position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
-#list.on{display:flex}
-#list .glass{width:100%;max-height:75%;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom) + 16px)}
-#list h3{font-size:17px;margin-bottom:10px;display:flex}
-#list h3 button{flex:0;padding:4px 12px;font-size:14px;margin-left:auto}
-.it{padding:10px 0;border-top:1px solid var(--b)}
+button.w{background:#f4f4f5;color:#111}
+#idle button{width:100%}
+#stay{font-size:13px;color:#ffd60a;margin:-6px 0 10px}
+#idle h2{font-size:22px;margin-bottom:4px}
+#idle p{font-size:13px;color:var(--m);margin-bottom:14px;line-height:1.4}
+#oldBtn{margin-top:8px;height:42px;font-size:14px;background:transparent;border:1px solid var(--b)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet>div{width:100%;border-radius:26px 26px 0 0;padding:20px 16px calc(env(safe-area-inset-bottom) + 16px);max-height:80%;overflow:auto}
+.sheet h3{font-size:20px;margin-bottom:6px}
+.sheet p{color:var(--m);font-size:14px;margin-bottom:14px;line-height:1.4}
+.sheet .col{display:grid;gap:8px}
+#delBtn{background:transparent;color:var(--a)}
+.it{padding:12px 0;border-top:1px solid var(--b)}
 .it .n{font-weight:600}.it .d{font-size:12px;color:var(--m);margin:2px 0 8px}
-.it .row button{padding:9px 4px;font-size:13px}
-.dot{width:16px;height:16px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,132,255,.25)}
-.leaflet-control-attribution{font-size:9px!important;margin-bottom:calc(env(safe-area-inset-bottom) + 175px)!important}
+.it button{height:40px;font-size:14px}
+#oldClose{width:100%;margin-top:10px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 58px);transform:translateX(-50%);z-index:30;border-radius:14px;padding:10px 14px;font-size:13px;width:max-content;max-width:90%;display:none}
+.maplibregl-ctrl-attrib{font-size:9px;background:rgba(0,0,0,.4)!important;color:#aaa}
+.maplibregl-ctrl-attrib a{color:#ccc!important}
+.maplibregl-ctrl-bottom-right{top:calc(env(safe-area-inset-top) + 54px);bottom:auto}
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div id="top" class="glass"><a href="./">‹ Rotam</a><span style="font-size:15px;font-weight:600">GPS Kayıt</span><div id="gps"><i></i><span>GPS kapalı</span></div></div>
-<div id="panel" class="glass">
-  <div id="stats">
-    <div><b id="sT">00:00</b><span>Süre</span></div>
-    <div><b id="sD">0,00</b><span>km</span></div>
-    <div><b id="sV">0,0</b><span>km/sa</span></div>
-  </div>
-  <div class="row">
-    <button id="bStart" class="p">● Kaydı başlat</button>
-    <button id="bPause" style="display:none">❚❚ Duraklat</button>
-    <button id="bStop" style="display:none">■ Bitir</button>
-  </div>
-  <div class="row" style="margin-top:8px">
-    <button id="bCenter">◎ Konumum</button>
-    <button id="bList">☰ Kayıtlar</button>
-  </div>
-  <div id="msg">Ekran açık kalmalı: iPhone kilitlenince Safari GPS'i durdurur.</div>
+<div id="top">
+  <a id="back" class="pill glass" href="./">‹ Rotam</a>
+  <div id="gps" class="pill glass"><i></i><span>GPS bekleniyor</span></div>
 </div>
-<div id="list"><div class="glass"><h3>Kayıtlar <button id="bClose">Kapat</button></h3><div id="items"></div></div></div>
+<div id="loc" class="glass on" title="Konumuma dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5"/></svg></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<div id="panel" class="glass">
+  <div id="idle">
+    <h2>GPS ile rota kaydet</h2>
+    <p>Kayıt sürerken Rotam'a geçip geri dönebilirsin, kayıt kesilmez. Bitirince tek dokunuşla gezi olarak açılır.</p>
+    <button id="startBtn" class="p">● Kaydı başlat</button>
+    <button id="oldBtn" hidden>Önceki takip kayıtları</button>
+  </div>
+  <div id="run" hidden>
+    <div id="live"><i></i><span>Kayıt sürüyor · ekranı kilitleme</span></div>
+    <div id="big"><span id="sKm">0,00</span><small>km</small></div>
+    <div id="stats">
+      <div><b id="sT">00:00</b><span>Süre</span></div>
+      <div><b id="sV">0</b><span>km/sa</span></div>
+      <div><b id="sN">0</b><span>Durak</span></div>
+    </div>
+    <div id="stay" hidden></div>
+    <div class="row">
+      <button id="markBtn">+ Burayı durak yap</button>
+      <button id="endBtn" class="w">■ Bitir</button>
+    </div>
+  </div>
+</div>
+
+<div id="endSheet" class="sheet"><div class="glass">
+  <h3>Kaydı bitir</h3>
+  <p id="endInfo"></p>
+  <div class="col">
+    <button id="saveBtn" class="p">Kaydet ve gezi olarak aç</button>
+    <button id="contBtn">Kayda devam et</button>
+    <button id="delBtn">Kaydı sil</button>
+  </div>
+</div></div>
+<div id="oldSheet" class="sheet"><div class="glass">
+  <h3>Önceki takip kayıtları</h3>
+  <div id="oldList"></div>
+  <button id="oldClose">Kapat</button>
+</div></div>
+<div id="toast" class="glass"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script>
 (function(){
+'use strict';
 const $ = id => document.getElementById(id);
-const KEY = 'rotam-gps-kayitlar', CUR = 'rotam-gps-aktif';
-const map = L.map('map', {zoomControl:false}).setView([41.01, 28.97], 13);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
-const line = L.polyline([], {color:'#e5484d', weight:5}).addTo(map);
-let me = null, acc = null, watch = null, follow = true, wake = null;
-// rec: {id, name, start, segs:[[ [lat,lng,t,alt], ... ]], paused, elapsed, runFrom}
-let rec = null;
-
-const hav = (a, b) => { const R = 6371000, r = Math.PI/180, dLa = (b[0]-a[0])*r, dLo = (b[1]-a[1])*r;
-  const x = Math.sin(dLa/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
-const dist = segs => segs.reduce((s, g) => { for (let i = 1; i < g.length; i++) s += hav(g[i-1], g[i]); return s; }, 0);
-const fmtT = ms => { const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
-  return (h ? h + ':' + String(m).padStart(2,'0') : String(m).padStart(2,'0')) + ':' + String(x).padStart(2,'0'); };
-const km = m => (m/1000).toFixed(2).replace('.', ',');
-const elapsed = () => rec ? rec.elapsed + (rec.paused ? 0 : Date.now() - rec.runFrom) : 0;
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } };
-const saveCur = () => { try { rec ? localStorage.setItem(CUR, JSON.stringify(rec)) : localStorage.removeItem(CUR); } catch(e){ msg('Kayıt yeri dolu!'); } };
-const msg = t => $('msg').textContent = t;
-const gps = (cls, t) => { $('gps').className = cls; $('gps').querySelector('span').textContent = t; };
-
-function drawLine(){ line.setLatLngs(rec ? rec.segs.map(g => g.map(p => [p[0], p[1]])) : []); }
-
-async function lockScreen(){
-  try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch(e){}
-}
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec && !rec.paused) lockScreen(); });
-
-function onPos(p){
-  const c = p.coords, ll = [c.latitude, c.longitude];
-  gps(c.accuracy <= 30 ? 'ok' : '', 'GPS ±' + Math.round(c.accuracy) + ' m');
-  if (!me){ me = L.marker(ll, {icon:L.divIcon({className:'', html:'<div class="dot"></div>', iconSize:[16,16]})}).addTo(map);
-    acc = L.circle(ll, {radius:c.accuracy, stroke:false, fillOpacity:.12}).addTo(map); map.setView(ll, 17); }
-  else { me.setLatLng(ll); acc.setLatLng(ll).setRadius(c.accuracy); if (follow) map.panTo(ll); }
-  if (!rec || rec.paused) return;
-  if (c.accuracy > 50) return; // çok kötü ölçümleri at
-  const seg = rec.segs[rec.segs.length-1], last = seg[seg.length-1], pt = [+ll[0].toFixed(6), +ll[1].toFixed(6), p.timestamp, c.altitude != null ? Math.round(c.altitude) : null];
-  if (last){ const d = hav(last, pt); if (d < Math.max(3, c.accuracy/3)) return; // titreşim
-    if (d / Math.max(1, (pt[2]-last[2])/1000) > 70) return; } // 250 km/sa üstü sıçrama
-  seg.push(pt); line.setLatLngs(rec.segs.map(g => g.map(q => [q[0], q[1]])));
-  const sp = c.speed != null && c.speed >= 0 ? c.speed*3.6 : 0; $('sV').textContent = sp.toFixed(1).replace('.', ',');
-  saveCur(); tick();
-}
-function onErr(e){ gps('bad', e.code === 1 ? 'İzin yok' : 'GPS yok'); if (e.code === 1) msg('Ayarlar › Gizlilik › Konum Servisleri › Safari: "Uygulamayı Kullanırken" seç.'); }
-function startWatch(){ if (watch == null) watch = navigator.geolocation.watchPosition(onPos, onErr, {enableHighAccuracy:true, maximumAge:0, timeout:20000}); }
-
-function tick(){ $('sT').textContent = fmtT(elapsed()); $('sD').textContent = km(rec ? dist(rec.segs) : 0); }
-setInterval(() => { if (rec && !rec.paused) tick(); }, 1000);
-
-function ui(){
-  $('bStart').style.display = rec ? 'none' : '';
-  $('bPause').style.display = $('bStop').style.display = rec ? '' : 'none';
-  $('bPause').textContent = rec && rec.paused ? '▶ Devam' : '❚❚ Duraklat';
-  $('bPause').className = rec && rec.paused ? 'p' : '';
-}
-
-$('bStart').onclick = () => {
-  const d = new Date();
-  rec = {id:'g' + d.getTime(), name:d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', {hour:'2-digit', minute:'2-digit'}), start:d.getTime(), segs:[[]], paused:false, elapsed:0, runFrom:Date.now()};
-  follow = true; startWatch(); lockScreen(); saveCur(); drawLine(); ui(); tick(); msg('Kaydediliyor… Ekranı kilitleme.');
+/* Ana uygulamayla (index.html) aynı kayıt deposu: kayıt iki sayfa arasında kesintisiz sürer */
+const REC_KEY = 'rotam-rec', RULE_KEY = 'rotam-rec-rule', OLD_KEY = 'rotam-gps-kayitlar', OLD_CUR = 'rotam-gps-aktif';
+const IDB = {
+  db:null,
+  open(){ if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => { let rq; try { rq = indexedDB.open('rotam-media', 1); } catch(e){ rej(e); return; }
+      rq.onupgradeneeded = () => rq.result.createObjectStore('files');
+      rq.onsuccess = () => { this.db = rq.result; res(this.db); }; rq.onerror = () => rej(rq.error); }); },
+  async tx(mode, fn){ const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('files', mode), r = fn(t.objectStore('files')); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
+  put(id, v){ return this.tx('readwrite', st => st.put(v, id)); },
+  get(id){ return this.tx('readonly', st => st.get(id)); },
+  del(id){ return this.tx('readwrite', st => st.delete(id)).catch(() => {}); }
 };
-$('bPause').onclick = () => {
-  if (!rec) return;
-  if (rec.paused){ rec.paused = false; rec.runFrom = Date.now(); rec.segs.push([]); lockScreen(); msg('Kaydediliyor…'); }
-  else { rec.elapsed += Date.now() - rec.runFrom; rec.paused = true; msg('Duraklatıldı.'); }
-  saveCur(); ui(); tick();
-};
-$('bStop').onclick = () => {
-  if (!rec) return;
-  if (!rec.paused){ rec.elapsed += Date.now() - rec.runFrom; rec.paused = true; }
-  rec.segs = rec.segs.filter(g => g.length);
-  const n = rec.segs.reduce((s, g) => s + g.length, 0);
-  if (n < 2){ if (!confirm('Neredeyse hiç nokta yok. Yine de kaydedilsin mi?')) { rec = null; saveCur(); drawLine(); ui(); tick(); msg('Kayıt silindi.'); return; } }
-  const name = prompt('Rotaya isim ver:', rec.name); if (name) rec.name = name;
-  const all = load(); all.unshift({id:rec.id, name:rec.name, start:rec.start, elapsed:rec.elapsed, dist:dist(rec.segs), segs:rec.segs});
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch(e){ alert('Kaydedilemedi (yer dolu). Önce GPX indir.'); downloadGpx(rec); }
-  if (wake){ wake.release(); wake = null; }
-  msg('Kaydedildi: ' + rec.name + ' · ' + km(dist(rec.segs)) + ' km');
-  rec = null; saveCur(); ui(); tick();
-};
-$('bCenter').onclick = () => { follow = true; startWatch(); if (me) map.setView(me.getLatLng(), Math.max(map.getZoom(), 16)); };
-map.on('dragstart', () => follow = false);
+const rad = d => d * Math.PI / 180;
+const hav = (a, b) => { const R = 6371000, dLa = rad(b[0]-a[0]), dLo = rad(b[1]-a[1]); const x = Math.sin(dLa/2)**2 + Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
+const pad2 = n => String(n).padStart(2, '0');
+const fmtClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60); };
+const fmtKm = m => (m / 1000).toFixed(2).replace('.', ',');
+const toast = t => { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2600); };
+let rule = {diam:100, min:10}; try { const r = JSON.parse(localStorage.getItem(RULE_KEY)); if (r && r.diam && r.min) rule = r; } catch(e){}
 
-function gpx(r){
-  const esc = s => String(s).replace(/[<&>"]/g, c => ({'<':'&lt;','&':'&amp;','>':'&gt;','"':'&quot;'}[c]));
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Rotam" xmlns="http://www.topografix.com/GPX/1/1">\n<trk><name>' + esc(r.name) + '</name>\n' +
-    r.segs.map(g => '<trkseg>\n' + g.map(p => '<trkpt lat="' + p[0] + '" lon="' + p[1] + '">' + (p[3] != null ? '<ele>' + p[3] + '</ele>' : '') + '<time>' + new Date(p[2]).toISOString() + '</time></trkpt>').join('\n') + '\n</trkseg>').join('\n') + '\n</trk>\n</gpx>\n';
+/* Ana uygulamadaki durak bulma ile aynı fikir (burada yalnızca gösterim için) */
+function detectStays(pts, diam, minMs){
+  const rr = diam / 2, n = pts.length, out = [];
+  const scan = (c, from) => { let last = from, miss = 0; for (let j = from + 1; j < n; j++){ if (hav(c, pts[j]) <= rr){ last = j; miss = 0; } else if (++miss > 2) break; } return last; };
+  let i = 0;
+  while (i < n){ const last = scan(pts[i], i); if (pts[last][2] - pts[i][2] >= minMs){ out.push({lat:pts[i][0], lng:pts[i][1], t0:pts[i][2], t1:pts[last][2]}); i = last + 1; } else i++; }
+  return out;
 }
-async function downloadGpx(r){
-  const fn = (r.name.replace(/[^\wçğıöşüÇĞİÖŞÜ -]+/g, '').trim() || 'rota') + '.gpx';
-  const blob = new Blob([gpx(r)], {type:'application/gpx+xml'});
-  try { const f = new File([blob], fn, {type:'application/gpx+xml'});
-    if (navigator.canShare && navigator.canShare({files:[f]})) { await navigator.share({files:[f], title:r.name}); return; } } catch(e){ if (e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+
+/* ---- Harita: varsayılan koyu sade ---- */
+const map = new maplibregl.Map({container:'map', style:'https://tiles.openfreemap.org/styles/dark', center:[12.33, 45.4365], zoom:13, attributionControl:{compact:true}, pitchWithRotate:false, dragRotate:false});
+map.touchZoomRotate.disableRotation();
+let styleFailed = false;
+map.on('error', () => {
+  if (styleFailed || map.isStyleLoaded()) return; styleFailed = true;
+  $('map').classList.add('raster');
+  map.setStyle({version:8, sources:{r:{type:'raster', tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'], tileSize:256, maxzoom:19, attribution:'Tiles © Esri, HERE, Garmin, © OpenStreetMap'}}, layers:[{id:'r', type:'raster', source:'r'}]});
+});
+const empty = () => ({type:'FeatureCollection', features:[]});
+function addLayers(){
+  if (map.getSource('trk')) return;
+  map.addSource('trk', {type:'geojson', data:empty()});
+  map.addSource('stops', {type:'geojson', data:empty()});
+  map.addSource('me', {type:'geojson', data:empty()});
+  map.addLayer({id:'trk-glow', type:'line', source:'trk', paint:{'line-color':'#ff453a', 'line-width':12, 'line-opacity':.22, 'line-blur':4}, layout:{'line-cap':'round', 'line-join':'round'}});
+  map.addLayer({id:'trk', type:'line', source:'trk', paint:{'line-color':'#ff453a', 'line-width':5}, layout:{'line-cap':'round', 'line-join':'round'}});
+  map.addLayer({id:'stops', type:'circle', source:'stops', paint:{'circle-radius':8, 'circle-color':['case', ['get', 'mark'], '#ffd60a', '#ffffff'], 'circle-stroke-color':'#111', 'circle-stroke-width':2.5}});
+  map.addLayer({id:'me-acc', type:'circle', source:'me', paint:{'circle-radius':['get', 'px'], 'circle-color':'#0a84ff', 'circle-opacity':.15}});
+  map.addLayer({id:'me', type:'circle', source:'me', paint:{'circle-radius':8, 'circle-color':'#0a84ff', 'circle-stroke-color':'#fff', 'circle-stroke-width':3}});
+  draw();
 }
-let shown = null;
-function showOnMap(r){
-  if (shown) map.removeLayer(shown);
-  shown = L.polyline(r.segs.map(g => g.map(p => [p[0], p[1]])), {color:'#0a84ff', weight:5, opacity:.85}).addTo(map);
-  follow = false; if (shown.getBounds().isValid()) map.fitBounds(shown.getBounds(), {padding:[40, 40]});
-  $('list').classList.remove('on');
+map.on('style.load', addLayers);
+map.on('load', addLayers);
+
+/* ---- Kayıt durumu ---- */
+let REC = null, fix = null, watch = null, follow = true, wake = null, saveT = null, speed = 0;
+const newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function store(){ if (!REC) return; try { localStorage.setItem(REC_KEY, JSON.stringify({id:REC.id, start:REC.start, marks:REC.marks, rule:REC.rule, target:REC.target, tripId:REC.tripId, asked:REC.asked, notify:REC.notify, n:REC.pts.length})); } catch(e){} }
+function flush(){ clearTimeout(saveT); if (!REC) return Promise.resolve(); store(); return IDB.put('track:' + REC.id, REC.pts.slice()).catch(() => {}); }
+const persist = () => { clearTimeout(saveT); saveT = setTimeout(flush, 1000); };
+async function lockScreen(){ try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wake){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch(e){ wake = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ if (REC) lockScreen(); } else flush(); });
+window.addEventListener('pagehide', () => { flush(); });
+
+function kept(){
+  if (!REC || REC.pts.length < 3) return [];
+  return detectStays(REC.pts, REC.rule.diam, REC.rule.min * 60000).filter(s => !REC.asked.some(a => a.ans === 'skip' && hav([a.lat, a.lng], [s.lat, s.lng]) < REC.rule.diam * .75 && Math.abs(a.t0 - s.t0) < REC.rule.min * 60000));
 }
-function renderList(){
-  const all = load(), box = $('items'); box.innerHTML = '';
-  if (!all.length){ box.innerHTML = '<div class="d" style="color:var(--m);padding:10px 0">Henüz kayıt yok.</div>'; return; }
-  all.forEach(r => {
+let stayCache = [], stayN = -1;
+function draw(){
+  if (!map.getSource('trk')) return;
+  const P = REC ? REC.pts : [];
+  map.getSource('trk').setData({type:'Feature', geometry:{type:'LineString', coordinates:P.map(p => [p[1], p[0]])}, properties:{}});
+  if (REC && REC.pts.length !== stayN){ stayCache = kept(); stayN = REC.pts.length; }
+  const S = REC ? [...stayCache.map(s => ({lat:s.lat, lng:s.lng, mark:false})), ...REC.marks.map(m => ({lat:m.lat, lng:m.lng, mark:true}))] : [];
+  map.getSource('stops').setData({type:'FeatureCollection', features:S.map(s => ({type:'Feature', geometry:{type:'Point', coordinates:[s.lng, s.lat]}, properties:{mark:s.mark}}))});
+  if (fix){
+    const mpp = 156543.03 * Math.cos(rad(fix[0])) / Math.pow(2, map.getZoom());
+    map.getSource('me').setData({type:'Feature', geometry:{type:'Point', coordinates:[fix[1], fix[0]]}, properties:{px:Math.min(200, Math.max(10, (fix[3] || 20) / mpp))}});
+  }
+}
+map.on('zoom', () => { if (fix) draw(); });
+
+function hud(){
+  $('idle').hidden = !!REC; $('run').hidden = !REC;
+  $('back').textContent = REC ? '‹ Rotam (kayıt sürer)' : '‹ Rotam';
+  if (!REC) return;
+  $('sT').textContent = fmtClock(Date.now() - REC.start);
+  $('sKm').textContent = fmtKm(REC.dist);
+  $('sV').textContent = Math.round(speed);
+  $('sN').textContent = stayCache.length + REC.marks.length;
+  const P = REC.pts, n = P.length, el = $('stay');
+  if (n > 2){ const c = P[n-1], rr = REC.rule.diam / 2; let f = n - 1, miss = 0;
+    for (let k = n - 2; k >= 0; k--){ if (hav(c, P[k]) <= rr){ f = k; miss = 0; } else if (++miss > 2) break; }
+    const dw = Math.max(0, (fix ? fix[2] : P[n-1][2]) - P[f][2]), need = REC.rule.min * 60000;
+    if (dw > 60000){ el.hidden = false; el.textContent = dw >= need ? `Burada ${Math.round(dw / 60000)} dk · durak sayılır` : `Burada ${Math.round(dw / 60000)} dk · ${Math.ceil((need - dw) / 60000)} dk sonra durak olur`; }
+    else el.hidden = true;
+  } else el.hidden = true;
+}
+setInterval(hud, 1000);
+
+function gps(cls, t){ $('gps').className = 'pill glass ' + cls; $('gps').querySelector('span').textContent = t; }
+let firstFix = true;
+function onFix(pos){
+  const c = pos.coords, t = pos.timestamp || Date.now();
+  fix = [c.latitude, c.longitude, t, c.accuracy];
+  if (c.speed != null && c.speed >= 0) speed = c.speed * 3.6;
+  gps(c.accuracy > 75 ? 'weak' : 'ok', c.accuracy > 75 ? `GPS zayıf ±${Math.round(c.accuracy)} m` : `GPS ±${Math.round(c.accuracy)} m`);
+  if (firstFix){ firstFix = false; map.jumpTo({center:[fix[1], fix[0]], zoom:16.5}); }
+  else if (follow) map.easeTo({center:[fix[1], fix[0]], duration:600});
+  if (REC && c.accuracy <= 75){
+    const p = [c.latitude, c.longitude, t, Math.round(c.accuracy || 0)], P = REC.pts, last = P[P.length - 1];
+    let ok = true;
+    if (last){ const d = hav(last, p), dt = (t - last[2]) / 1000;
+      if (dt <= 0) ok = false; else if (d / dt > 90 && dt < 120) ok = false; else if (d < 4 && dt < 20) ok = false;
+      if (ok && c.speed == null) speed = d / dt * 3.6; }
+    if (ok){
+      if (!REC.anchor) REC.anchor = p; else { const da = hav(REC.anchor, p); if (da > 15){ REC.dist += da; REC.anchor = p; } }
+      P.push(p); persist();
+    }
+  }
+  draw(); hud();
+}
+function onErr(e){
+  if (e && e.code === 1){ gps('bad', 'Konum izni yok'); toast('Ayarlar › Gizlilik › Konum Servisleri › Safari Web Siteleri: “Uygulamayı Kullanırken” seç.'); }
+  else gps('weak', 'GPS aranıyor');
+}
+function startWatch(){ if (watch == null && navigator.geolocation) watch = navigator.geolocation.watchPosition(onFix, onErr, {enableHighAccuracy:true, maximumAge:0, timeout:30000}); }
+function stopWatch(){ if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; }
+
+$('startBtn').onclick = () => {
+  if (!navigator.geolocation){ toast('Bu tarayıcı konum vermiyor'); return; }
+  REC = {id:newId(), start:Date.now(), pts:[], marks:[], dist:0, anchor:null, rule:{...rule}, target:'new', tripId:null, asked:[], notify:false};
+  stayCache = []; stayN = -1;
+  if (fix && fix[3] <= 75){ const p = [fix[0], fix[1], Date.now(), Math.round(fix[3])]; REC.pts.push(p); REC.anchor = p; }
+  flush(); startWatch(); lockScreen(); follow = true; $('loc').classList.add('on');
+  if (fix) map.easeTo({center:[fix[1], fix[0]], zoom:Math.max(map.getZoom(), 16.5)});
+  draw(); hud(); toast('Kayıt başladı');
+};
+$('markBtn').onclick = () => {
+  if (!REC) return;
+  const last = REC.pts[REC.pts.length - 1] || (fix && [fix[0], fix[1], fix[2]]);
+  if (!last){ toast('Konum bekleniyor'); return; }
+  REC.marks.push({lat:last[0], lng:last[1], t:last[2]}); store(); draw(); hud(); toast('Bu nokta durak olarak işaretlendi');
+};
+$('endBtn').onclick = () => {
+  if (!REC) return;
+  const P = REC.pts, n = stayCache.length + REC.marks.length, few = P.length < 2;
+  $('endInfo').textContent = few ? 'Henüz yeterli konum yok. Biraz hareket edince rota çıkar.' :
+    `${fmtKm(REC.dist)} km · ${fmtClock(Date.now() - REC.start)} · ${n} durak. Kaydedince Rotam'da gezi olarak açılır; durak adlarını ve ulaşım şekillerini orada düzenleyebilirsin.`;
+  $('saveBtn').disabled = few; $('saveBtn').style.opacity = few ? .4 : 1;
+  $('delBtn').textContent = 'Kaydı sil'; $('delBtn').dataset.armed = '';
+  $('endSheet').classList.add('on');
+};
+$('contBtn').onclick = () => $('endSheet').classList.remove('on');
+$('endSheet').onclick = e => { if (e.target.id === 'endSheet') $('endSheet').classList.remove('on'); };
+$('saveBtn').onclick = async () => {
+  if (!REC || REC.pts.length < 2) return;
+  $('saveBtn').textContent = 'Kaydediliyor…';
+  stopWatch(); await flush();
+  location.href = './#kaydet';
+};
+$('delBtn').onclick = () => {
+  const b = $('delBtn');
+  if (!b.dataset.armed){ b.dataset.armed = '1'; b.textContent = 'Emin misin? Silmek için tekrar dokun'; return; }
+  IDB.del('track:' + REC.id); try { localStorage.removeItem(REC_KEY); } catch(e){}
+  REC = null; stayCache = []; try { wake && wake.release(); } catch(e){} wake = null;
+  $('endSheet').classList.remove('on'); draw(); hud(); toast('Kayıt silindi');
+};
+$('loc').onclick = () => { follow = true; $('loc').classList.add('on'); startWatch(); if (fix) map.easeTo({center:[fix[1], fix[0]], zoom:Math.max(map.getZoom(), 16)}); };
+map.on('dragstart', () => { follow = false; $('loc').classList.remove('on'); });
+$('back').onclick = async e => {
+  e.preventDefault();
+  if (REC){ stopWatch(); await flush(); location.href = './#devam'; }
+  else location.href = './';
+};
+
+/* ---- İlk sürümün kayıtları: geziye dönüştürülebilir ---- */
+const oldList = () => { try { return JSON.parse(localStorage.getItem(OLD_KEY)) || []; } catch(e){ return []; } };
+function renderOld(){
+  const L = oldList(), box = $('oldList'); box.innerHTML = '';
+  $('oldBtn').hidden = !L.length;
+  L.forEach(r => {
     const el = document.createElement('div'); el.className = 'it';
-    el.innerHTML = '<div class="n"></div><div class="d"></div><div class="row"><button data-a="map">Haritada</button><button data-a="gpx">GPX</button><button data-a="del">Sil</button></div>';
+    el.innerHTML = '<div class="n"></div><div class="d"></div><div class="row"><button class="p" data-a="go">Gezi olarak aç</button><button data-a="del">Sil</button></div>';
     el.querySelector('.n').textContent = r.name;
-    el.querySelector('.d').textContent = km(r.dist) + ' km · ' + fmtT(r.elapsed) + ' · ' + r.segs.reduce((s, g) => s + g.length, 0) + ' nokta';
-    el.onclick = e => { const a = e.target.dataset.a; if (!a) return;
-      if (a === 'map') showOnMap(r);
-      if (a === 'gpx') downloadGpx(r);
-      if (a === 'del' && confirm('"' + r.name + '" silinsin mi?')) { localStorage.setItem(KEY, JSON.stringify(load().filter(x => x.id !== r.id))); renderList(); } };
+    el.querySelector('.d').textContent = fmtKm(r.dist || 0) + ' km · ' + fmtClock(r.elapsed || 0);
+    el.onclick = e => { const a = e.target.dataset.a;
+      if (a === 'go') location.href = './#aktar=' + encodeURIComponent(r.id);
+      if (a === 'del'){ if (e.target.dataset.armed){ localStorage.setItem(OLD_KEY, JSON.stringify(oldList().filter(x => x.id !== r.id))); renderOld(); if (!oldList().length) $('oldSheet').classList.remove('on'); } else { e.target.dataset.armed = '1'; e.target.textContent = 'Emin misin?'; } } };
     box.appendChild(el);
   });
 }
-$('bList').onclick = () => { renderList(); $('list').classList.add('on'); };
-$('bClose').onclick = () => $('list').classList.remove('on');
-$('list').onclick = e => { if (e.target.id === 'list') $('list').classList.remove('on'); };
+$('oldBtn').onclick = () => { renderOld(); $('oldSheet').classList.add('on'); };
+$('oldClose').onclick = () => $('oldSheet').classList.remove('on');
 
-// Yarıda kalan kaydı geri yükle (sayfa yenilenirse / Safari kapatırsa)
-try { rec = JSON.parse(localStorage.getItem(CUR)); } catch(e){ rec = null; }
-if (rec){ if (!rec.paused){ const lp = rec.segs.flat().slice(-1)[0]; rec.elapsed += Math.max(0, (lp ? lp[2] : rec.runFrom) - rec.runFrom); rec.paused = true; }
-  drawLine(); if (line.getBounds().isValid()) map.fitBounds(line.getBounds(), {padding:[40,40]});
-  msg('Yarıda kalan kayıt bulundu. Devam et veya bitir.'); }
-ui(); tick();
-if (!navigator.geolocation) gps('bad', 'GPS desteklenmiyor'); else startWatch();
+/* ---- Açılış: süren kaydı (Rotam'da başlatılmış olsa da) kaldığı yerden sürdür ---- */
+(async () => {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(REC_KEY)); } catch(e){}
+  if (!saved || !saved.id){
+    let o = null; try { o = JSON.parse(localStorage.getItem(OLD_CUR)); } catch(e){}
+    if (o && o.segs){ const pts = o.segs.flat().map(p => [p[0], p[1], p[2], 10]);
+      saved = {id:newId(), start:o.start || Date.now(), marks:[], rule:{...rule}, target:'new', tripId:null, asked:[], notify:false};
+      try { await IDB.put('track:' + saved.id, pts); localStorage.setItem(REC_KEY, JSON.stringify(saved)); } catch(e){}
+    }
+    try { localStorage.removeItem(OLD_CUR); } catch(e){}
+  }
+  if (saved && saved.id){
+    const pts = await IDB.get('track:' + saved.id).catch(() => null) || [];
+    let dist = 0, an = null; pts.forEach(p => { if (!an) an = p; else { const da = hav(an, p); if (da > 15){ dist += da; an = p; } } });
+    REC = {id:saved.id, start:saved.start, pts, marks:saved.marks || [], dist, anchor:an, rule:saved.rule || {...rule}, target:saved.target || 'new', tripId:saved.tripId, asked:saved.asked || [], notify:!!saved.notify};
+    const last = pts[pts.length - 1];
+    if (last){ firstFix = false; map.jumpTo({center:[last[1], last[0]], zoom:16.5}); }
+    lockScreen();
+  }
+  renderOld(); draw(); hud();
+  if (!navigator.geolocation) gps('bad', 'Konum desteklenmiyor'); else startWatch();
+})();
 })();
 </script>
 </body>
