@@ -37,30 +37,8 @@ jobs:
           sudo xcode-select -s "$X/Contents/Developer"
           xcodebuild -version
 
-      - name: Bağımlılıklar ve iOS projesi
-        run: |
-          npm ci || npm install
-          node scripts/copy-web.mjs
-          npx cap add ios
-          VER=$(grep -o 'Rotam v[0-9][0-9.]*' ../index.html | head -1 | sed 's/Rotam v//')
-          scripts/ios-hazirla.sh "${VER:-0.3}" "${{ github.run_number }}"
-          npx cap sync ios
-
-      - name: Derle (imzasız)
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App \
-            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -40
-          test -d build/Build/Products/Release-iphoneos/App.app
-
-      - name: .ipa paketle
-        run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qry Rotam-dev.ipa Payload
-          ls -la Rotam-dev.ipa
+      - name: Derle ve .ipa paketle (imzasız)
+        run: scripts/ios-derle.sh "${{ github.run_number }}"
 
       - uses: actions/upload-artifact@v4
         with:
