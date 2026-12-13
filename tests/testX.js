@@ -59,7 +59,7 @@ function capMock(w, log){
   // ---- iPhone (Capacitor) ----
   for (const lang of ['tr', 'en']){
     const log = []; let M = null;
-    const {w, $, errs} = boot({mobile:true, pre: w => { M = capMock(w, log); if (lang === 'en') w.LANG = 'en'; }});
+    const {w, $, errs} = boot({mobile:true, pre: w => { M = capMock(w, log); if (lang === 'en') w.localStorage.setItem('rotam-lang', 'en'); }});
     await sleep(700);
     const tag = `(${lang}) `;
     ok(tag + 'Native sınıfı eklendi', w.document.documentElement.classList.contains('native'));
@@ -73,7 +73,7 @@ function capMock(w, log){
     $('trackBtn').click(); await sleep(60);
     const dl = $('dlg');
     ok(tag + 'Bildirim seçeneği native uygulamada da var', !!dl.querySelector('input[name=notify]'));
-    ok(tag + 'Kilitliyken kayıt açıklaması gösterilir', /kilitliyken de kayıt sürer/.test(dl.textContent));
+    ok(tag + 'Kilitliyken kayıt açıklaması gösterilir', /kilitliyken de kayıt sürer|while your phone is locked/.test(dl.textContent));
     { const nw = dl.querySelector('input[name=target][value=new]'); if (nw) nw.checked = true; }
     dl.querySelector('select[name=min]').value = '10';
     dl.querySelector('.btn-p').click(); await sleep(80);
@@ -102,8 +102,8 @@ function capMock(w, log){
     M.act('mark'); await sleep(20);
     ok(tag + 'Bildirimden Durak ekle çalışır', $('rhN').textContent === '2', $('rhN').textContent);
     M.act('stop'); await sleep(80);
-    ok(tag + 'Bildirimden Durdur bitirme sorusunu açar ve kaydı duraklatır', !$('dlg').hidden && /Kaydı bitir/.test($('dlg').textContent) && $('recHud').classList.contains('paused'));
-    [...$('dlg').querySelectorAll('button')].find(b => /Kayda devam/.test(b.textContent)).click(); await sleep(60);
+    ok(tag + 'Bildirimden Durdur bitirme sorusunu açar ve kaydı duraklatır', !$('dlg').hidden && /Kaydı bitir|Finish recording/.test($('dlg').textContent) && $('recHud').classList.contains('paused'));
+    [...$('dlg').querySelectorAll('button')].find(b => /Kayda devam|Keep recording/.test(b.textContent)).click(); await sleep(60);
     ok(tag + '"Kayda devam" seçilince kayıt sürer', !$('recHud').classList.contains('paused'));
     M.act('stop'); await sleep(80);
     $('dlg').querySelector('.btn-p').click(); await sleep(150);

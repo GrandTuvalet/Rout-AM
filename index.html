@@ -937,6 +937,284 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
 "use strict";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* ---------- Dil desteği (Türkçe / İngilizce) ----------
+   Kaynak metinler Türkçe yazılır; İngilizcede DOM'a giren her metin (yazı, title, aria-label, placeholder, alt)
+   I18N_EN sözlüğünden çevrilir. Anahtarlarda {n} sayı, {s} başka bir metin (o da çevrilir) yerine geçer.
+   Kod içinden: tt('Türkçe metin') ya da tt('{n} durak', {n:3}). Dil: localStorage 'rotam-lang', yoksa cihaz dili. */
+const LANG_KEY = 'rotam-lang';
+let LANG = (() => { try { const v = localStorage.getItem(LANG_KEY); if (v === 'tr' || v === 'en') return v; } catch(e){}
+  const l = (navigator.languages && navigator.languages[0]) || navigator.language || 'tr'; return /^tr\b/i.test(l) ? 'tr' : 'en'; })();
+const loc = () => LANG === 'en' ? 'en-US' : 'tr-TR';
+const pl = (n, one, many) => (String(n).replace(/[^\d.-]/g, '') === '1' ? one : many);
+const I18N_EN = {
+  /* genel */
+  'Rotam':'Rotam', 'yürüyüş':'walking', 'adım':'steps', 'toplam':'total', 'durak':'stops', 'mil':'mi', 'km/sa':'km/h', 'mil/sa':'mph',
+  'Beni takip et':'Track me', 'Takibi bitir':'Stop tracking', 'GPX içe aktar':'Import GPX', 'Yol':'Path', 'Haritadan ekle':'Add from map',
+  'Dışa aktar':'Export', 'İçe aktar':'Import', 'Venedik örneği':'Venice sample', 'Tema':'Theme', 'Harita':'Map', 'Bu rotayı paylaş':'Share this route',
+  'Ayarlar':'Settings', 'Rotayı sil':'Delete route', 'Bitti':'Done', 'Kayıt sürüyor':'Recording', 'Yeni rota':'New route',
+  'Haritada planla ya da GPS ile kaydet':'Plan on the map or record with GPS', 'Son rotana devam et':'Continue your last route', 'Rotaların':'Your routes',
+  'Venedik örneğini ekle':'Add the Venice sample', 'Geri':'Back', 'Zoom kilitli':'Zoom locked', 'Zoom serbest':'Zoom free', 'Takibe dön':'Follow again',
+  'Oynatmaya hazır':'Ready to play', 'Medya açık':'Media on', 'Medya kapalı':'Media off', 'Animasyon':'Animation', 'Hareket süresi':'Travel time',
+  '{n} sn':'{n} s', 'Fotoğraf başına':'Per photo', 'Video en fazla':'Video up to', 'Sonuna kadar':'Full length', 'Medya stili':'Media style',
+  'Polaroid deste':'Polaroid stack', 'Sinema':'Cinema', 'Video sesi':'Video sound', 'Kamera takip etsin':'Camera follows', 'Sunum kadrajı':'Presentation frame',
+  '4:5 Gönderi':'4:5 Post', 'Tam ekran':'Full screen', 'Sunum':'Present', 'Kaydet':'Save', 'Kayıt':'Rec', 'konum bekleniyor':'waiting for location',
+  'Süre':'Time', 'Durak':'Stops', 'Yoksay':'Ignore', 'Ekle':'Add', 'Burayı durak yap':'Make this a stop', '+ Burayı durak yap':'+ Make this a stop',
+  '■ Bitir':'■ Finish', 'Bitir':'Finish', 'Çık':'Exit', 'Rota paneli':'Route panel', 'Paneli büyüt veya küçült':'Expand or collapse the panel',
+  'Gezilerim':'My trips', 'Yeni gezi':'New trip', 'Geziyi sil':'Delete trip', 'Gezi adı':'Trip name', 'Gezine ad ver':'Name your trip', 'Durak ara':'Search stops',
+  'Durak ekle: yer, adres, kafe':'Add a stop: place, address, café', 'Sürüm':'Version', 'Ana ekrana dön':'Back to home', 'Menüyü aç':'Open menu',
+  'Menüyü kapat':'Close menu', 'Menü':'Menu', 'Konumuma dön':'Back to my location', 'Ana ekran':'Home screen', 'Rota haritası':'Route map',
+  'Animasyonu oynat':'Play animation', 'Baştan oynat':'Play from the start',
+  'Yakınlaştırma kilidi: açınca parmakla ya da tekerlekle yakınlaştırabilirsin, kamera yine takip eder':'Zoom lock: when unlocked you can zoom with your fingers or the wheel, and the camera still follows',
+  'Durdur ve düzenlemeye dön':'Stop and return to editing', 'Animasyonu durdur':'Stop animation', 'İleri / geri sar':'Seek forward / back',
+  'Dokunarak ileri/geri sar':'Tap to seek', 'Duraklarda medyayı göster':'Show media at stops', 'Sunum modu':'Presentation mode',
+  'Videoyu galeriye kaydet':'Save the video to your gallery', 'Küçült':'Minimize', 'Duraklat':'Pause', 'Devam et':'Continue', 'Tekrar oynat':'Play again',
+  'Sırayı değiştirmek için durağı <b>⋮⋮</b> simgesinden tutup sürükle. Yolu değiştirmek için <b>Yol</b>\'a bas.':'To reorder, hold a stop by its <b>⋮⋮</b> handle and drag it. To change a path, tap <b>Path</b>.',
+  'Dil':'Language', 'Uygulamanın dili':'Language of the app',
+  /* süre ve sayılar */
+  '{n} dk':'{n} min', '{n} sa {m} dk':'{n} h {m} min', 'yaklaşık {s}':'about {s}', '{n} km':'{n} km', '{n} mil':'{n} mi',
+  'bugün':'today', 'dün':'yesterday', '{n} gün önce':v => `${v.n} ${pl(v.n, 'day', 'days')} ago`,
+  /* ulaşım şekilleri */
+  'Yürüyüş':'Walk', 'Bisiklet':'Bike', 'Araba':'Car', 'Otobüs':'Bus', 'Metro / Tramvay':'Metro / Tram', 'Tren':'Train', 'Vapur / Feribot':'Ferry',
+  'Gondol / Sandal':'Gondola / Boat', 'Su taksisi':'Water taxi', 'Teleferik / People Mover':'Cable car / People mover', 'Uçak':'Plane',
+  'bisiklet':'bike', 'araba':'car', 'otobüs':'bus', 'metro / tramvay':'metro / tram', 'tren':'train', 'vapur / feribot':'ferry',
+  'gondol / sandal':'gondola / boat', 'su taksisi':'water taxi', 'teleferik / people mover':'cable car / people mover', 'uçak':'plane',
+  /* Venedik örneği */
+  'Otobüsten iniş':'Off the bus', 'Bucciarati\'nin kulesi':'Bucciarati\'s tower', 'Vaporetto iskelesi':'Vaporetto stop', 'Gondollu kitapçı':'Bookshop with a gondola',
+  'JoJo sergisi':'JoJo exhibition', 'Gün batımı':'Sunset', 'Akşam ışıkları':'Evening lights', 'Dönüş':'Way back', 'Venedik, 12 Ekim':'Venice, October 12',
+  /* harita */
+  'Sade (vektör)':'Clean (vector)', 'Renkli (vektör)':'Colorful (vector)', 'Sade (eski karo)':'Clean (old tiles)', 'Renkli (eski karo)':'Colorful (old tiles)',
+  'Uydu':'Satellite', 'Topografik':'Topographic', 'Harita görünümü':'Map view',
+  'Tarayıcı depolaması dolu ya da kapalı. Rotanı dışa aktararak sakla.':'Browser storage is full or turned off. Export your route to keep it.',
+  'Vektör harita yüklenemedi, karo haritaya geçildi':'The vector map failed to load, switched to the tile map',
+  'Vektör harita açılamadı, karo harita kullanılıyor':'The vector map could not open, using the tile map',
+  'Harita yüklenmedi, {s} deneniyor':'The map did not load, trying {s}',
+  'Yol bulunamadı, düz çizgi gösteriliyor. İnternetini kontrol et ya da ara nokta ekle.':'No road route found, showing a straight line. Check your connection or add a waypoint.',
+  /* durak listesi */
+  'Durak {n}':'Stop {n}', '{s} (gizli adım)':'{s} (hidden step)', 'Ara nokta: sürükle; çift dokun ya da basılı tut, silinir':'Waypoint: drag it; double-tap or long-press to remove it',
+  '{s}: medyayı aç':'{s}: open media', 'Henüz durak yok':'No stops yet',
+  'Yukarıdan bir yer ara ya da <b>Haritadan ekle</b>\'ye basıp haritaya dokun. Her yeni durak bir öncekine bağlanır.':'Search for a place above, or tap <b>Add from map</b> and then tap the map. Each new stop connects to the previous one.',
+  'Basılı tutup sürükle':'Press and drag', 'Sürükleyerek taşı':'Drag to move', '{s}: sırayı değiştirmek için sürükle ya da ok tuşlarını kullan':'{s}: drag or use the arrow keys to reorder',
+  'Durak adı':'Stop name', 'Varış':'Arrival', 'Varış – ayrılış':'Arrival – departure', 'Not ekle':'Add a note', 'Not':'Note', 'Medyayı kaldır':'Remove media',
+  'Foto veya video ekle':'Add photo or video', 'Gizli adım. Göstermek için bas':'Hidden step. Tap to show it', 'Videoda görünür. Gizlemek için bas':'Shown in the video. Tap to hide it',
+  'Adımı göster':'Show step', 'Adımı gizle':'Hide step', 'Haritada göster':'Show on map', 'Durağı sil':'Delete stop', 'Diğer işlemler':'More actions',
+  'Ulaşım şekli':'Transport mode', 'yol aranıyor…':'finding the way…', '· tahmin':'· estimate', 'tahmin':'estimate',
+  'Haritada geçtiğin yere dokun. Rota o noktadan geçecek şekilde gerçek yollar üzerinden yeniden bulunur. Noktaları sürükleyebilirsin.':'Tap the map where you passed. The route is found again on real roads through that point. You can drag the points.',
+  'Haritada geçtiğin yere dokun. Çizgi o noktadan geçer. Noktaları sürükleyebilirsin.':'Tap the map where you passed. The line goes through that point. You can drag the points.',
+  'Kaydedilen izi kullan':'Use the recorded track', 'Yol bulmayı kapat, noktaları düz bağla':'Turn off routing, connect the points with straight lines',
+  '{n} ara nokta':v => `${v.n} ${pl(v.n, 'waypoint', 'waypoints')}`, 'Sonuncuyu geri al':'Undo last', 'Temizle':'Clear',
+  'Gizli adımları katla':'Collapse hidden steps', 'Gizli adımları aç ve düzenle':'Expand and edit hidden steps',
+  '{n} gizli adım':v => `${v.n} hidden ${pl(v.n, 'step', 'steps')}`, 'videoda görünmez':'not shown in the video', 'katla':'collapse', 'videoda yok':'not in the video',
+  '{s} → {s2}':'{s} → {s2}',
+  'Dosya bu tarayıcıda bulunamadı':'File not found in this browser', 'Adsız gezi':'Untitled trip', '{n} durak':v => `${v.n} ${pl(v.n, 'stop', 'stops')}`,
+  'Medya kaydedilemedi. Tarayıcın dosya saklamaya izin vermiyor olabilir.':'The media could not be saved. Your browser may not allow storing files.',
+  '{n} medya “{s}” durağına eklendi':'{n} media added to “{s}”', '“{s}” yeniden görünür':'“{s}” is visible again', 'Silmek için tekrar bas':'Tap again to delete',
+  '“{s}” taşındı':'“{s}” moved', 'Geri al':'Undo', '{s}: geçtiğin yere dokun':'{s}: tap where you passed', 'Haritaya dokun, yeni durak eklenir':'Tap the map to add a new stop',
+  'Arama yapılamadı. İnternetini kontrol et ya da Haritadan ekle ile durak koy.':'Search failed. Check your connection or place a stop with Add from map.',
+  'Sonuç yok. Farklı yaz ya da haritadan ekle.':'No results. Try other words or add it from the map.',
+  'Duraklarda medya ve baloncuklar gösterilecek':'Media and bubbles will be shown at stops', 'Medya kapalı, sadece rota oynar':'Media off, only the route plays',
+  /* oynatma */
+  'Animasyon için en az iki durak gerekli':'The animation needs at least two stops', 'Animasyon için en az iki görünür durak gerekli':'The animation needs at least two visible stops',
+  'Rota kaydı sürerken animasyon oynatılamaz':'The animation can\'t play while a route is being recorded',
+  'Sırada {s} ile {s2}':'Next: {s} to {s2}', 'Son durak':'Last stop', '{n} km yol':'{n} km route', '{n} mil yol':'{n} mi route',
+  '{n} km yürüyüş':'{n} km walking', '{n} mil yürüyüş':'{n} mi walking', '{n} adım':'{n} steps',
+  'Kamera tekrar hareket eden simgeyi takip etsin':'Let the camera follow the moving icon again', 'Kamera yakınlığı yine kendisi seçsin':'Let the camera choose the zoom again',
+  'Yakınlaştırmayı aç: parmakla ya da tekerlekle yakınlaştır, kamera takip etmeye devam eder':'Unlock zoom: zoom with your fingers or the wheel, the camera keeps following',
+  'Zoom serbest: yakınlaştır ya da uzaklaştır, kamera takip etmeye devam eder. Haritayı kaydırırsan takip bekler.':'Zoom free: zoom in or out, the camera keeps following. If you pan the map, following waits.',
+  'Zoom kilitli: kamera yakınlığı kendisi ayarlar':'Zoom locked: the camera sets the zoom itself',
+  /* ekran kaydı ve video */
+  'Telefonda sayfa içinden kayıt yapılamıyor. Sunum moduna geçip telefonun ekran kaydını kullan.':'Phones can\'t record from inside the page. Switch to presentation mode and use your phone\'s screen recording.',
+  'Bu tarayıcı kayıt yapamıyor. Chrome veya Edge kullan ya da ekran kaydı al.':'This browser can\'t record. Use Chrome or Edge, or make a screen recording.',
+  'Kayıt için en az iki durak gerekli':'Recording needs at least two stops',
+  'Kayıt başlamadı. Açılan pencerede bu sekmeyi seçip Paylaş\'a bas.':'Recording didn\'t start. In the window that opens, pick this tab and press Share.',
+  'Kayıt iptal edildi':'Recording cancelled', 'Ücretsiz':'Free', '"Rotam" filigranlı':'"Rotam" watermark', 'filigransız':'no watermark',
+  'En yüksek kalite':'Highest quality', 'büyük dosya':'large file',
+  'Animasyon görünmez bir tuvale kare kare çizilip doğrudan video dosyasına dönüşür. Ekranı kaydetmen gerekmez.':'The animation is drawn frame by frame on an invisible canvas and turned straight into a video file. No need to record your screen.',
+  'Kadraj':'Frame', 'Kare hızı':'Frame rate', 'Sıkıştırma':'Compression', 'Maksimum kalite (hareket bozulmaz)':'Maximum quality (no motion artifacts)', 'Küçük dosya':'Small file',
+  'Videolardaki ses bu sürümde eklenmiyor.':'Sound from videos is not added in this version.', 'Ekran kaydı':'Screen recording', 'Vazgeç':'Cancel', 'Videoyu dışa aktar':'Export video',
+  'Çıktı {n}×{m}, {n2} fps':'Output {n}×{m}, {n2} fps',
+  '<br>Bu harita resim karolarından oluşuyor; yazılar her ölçekte keskin kalsın istersen sağ üstten bir <b>vektör</b> harita seç.':'<br>This map is made of image tiles; for labels that stay sharp at every scale, pick a <b>vector</b> map at the top right.',
+  '<br>Küçük dosyada tüm harita hareket ederken bloklaşma görülebilir.':'<br>With a small file, blocky artifacts may show while the whole map moves.',
+  '<br><b>Telefonda 4K uzun sürer, bellek yetmeyebilir; 1080p önerilir.</b>':'<br><b>4K takes long on a phone and memory may run out; 1080p is recommended.</b>',
+  '<br><b>Dosya büyük; telefonda bellek yetmeyebilir.</b>':'<br><b>Large file; the phone may run out of memory.</b>',
+  'Rota kaydı sürerken video dışa aktarılamaz':'Video can\'t be exported while a route is being recorded',
+  'Video için en az iki durak gerekli':'A video needs at least two stops', 'Video için en az iki görünür durak gerekli':'A video needs at least two visible stops',
+  'Video hazırlanıyor':'Preparing video', 'Harita ve medya yükleniyor…':'Loading map and media…', 'Bitene kadar bu sekmede kal, ekran açık kalsın.':'Stay on this tab until it finishes and keep the screen on.',
+  'İptal':'Cancel', 'İptal ediliyor…':'Cancelling…', '%{n}':'{n}%', '{n} video':'{n} of video', 'kalan ~{n}':'~{n} left',
+  'Bu tarayıcıda video gerçek zamanlı kaydediliyor; sekmeyi değiştirme.':'This browser records the video in real time; don\'t switch tabs.',
+  'Dışa aktarma iptal edildi':'Export cancelled',
+  'Harita karoları yüklenemedi. İnternetini kontrol et ya da başka harita görünümü seç.':'Map tiles failed to load. Check your connection or choose another map view.',
+  'Bu tarayıcı video üretemiyor. Güncel Chrome, Edge ya da Safari kullan.':'This browser can\'t make videos. Use an up-to-date Chrome, Edge or Safari.',
+  'Video kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.':'The video library failed to load. Check your internet connection.',
+  'Video oluşturulamadı: {s}':'The video could not be created: {s}', 'Video indirildi':'Video downloaded', 'Video hazır':'Video ready', 'Video hazır (.{s})':'Video ready (.{s})',
+  'Bu tarayıcı hızlı kodlamayı desteklemediği için video gerçek zamanlı kaydedildi.':'This browser doesn\'t support fast encoding, so the video was recorded in real time.',
+  'Teknik: harita {s}':'Technical: map {s}', 'kare kare kodlama':'frame-by-frame encoding', 'gerçek zamanlı kayıt':'real-time recording', 'sabit kalite':'constant quality',
+  'uyarlanır, en çok {s}':'adaptive, up to {s}', 'hedef {s}':'target {s}', 'gerçek {s}':'actual {s}', 'H.265 olmadı, H.264 kullanıldı':'H.265 failed, H.264 used',
+  'Paylaş':'Share', 'Kapat':'Close', 'Tekrar indir':'Download again', 'İndir':'Download',
+  /* GPS kaydı */
+  'Başlangıç':'Start', 'Bitiş':'Finish', 'Durak çapı':'Stop radius', 'Durak sayılsın':'Counts as a stop after', '{n} dk (önerilen)':'{n} min (recommended)',
+  'Burada {s}':'Here for {s}', 'durak sayıldı':'counted as a stop', 'durak sayılmıyor':'not counted as a stop', '{s} sonra durak sorarım':'I\'ll ask about a stop in {s}',
+  'GPS zayıf':'Weak GPS', 'Konum izni verilmedi. Tarayıcı ayarlarından bu siteye konum izni ver.':'Location permission was denied. Allow location for this site in your browser settings.',
+  'Bu tarayıcı konum vermiyor':'This browser doesn\'t provide location', 'Konum için sayfa https üzerinden açılmalı':'The page must be opened over https to use location',
+  'Rotanı kaydetmek için GPS ile seni takip ederim. Bir yerde yeterince kalırsan “Burayı durak olarak ekle?” diye sorarım.':'I\'ll follow you with GPS to record your route. If you stay somewhere long enough, I\'ll ask “Add this place as a stop?”',
+  '“{s}” durağından sonra devam et':'Continue after “{s}”', 'Elle eklediğin {n} durak kalır, takip onlardan sonra başlar.':v => `The ${v.n} ${pl(v.n, 'stop', 'stops')} you added stay; tracking starts after them.`,
+  'Yeni gezi başlat':'Start a new trip', 'Durak bulununca “Burayı durak olarak ekle?” bildirimi gönder':'Send an “Add this place as a stop?” notification when a stop is found',
+  'Bildirim için Rotam\'ı ana ekrana ekleyip oradan aç. Uygulama açıkken soruyu ekranda gösteririm.':'For notifications, add Rotam to your home screen and open it from there. While the app is open I\'ll show the question on screen.',
+  '<b>10 dk öneririm:</b> kırmızı ışık, kuyruk, otobüs ya da vapur beklemesi durak sayılmaz; kafe, müze, yemek yakalanır. Kısa fotoğraf molalarını da durak yapmak istersen 5 dk seç. Ne seçersen seç, “Burayı durak yap” ile istediğin an elle ekleyebilirsin.':'<b>I recommend 10 min:</b> red lights, queues and waiting for a bus or ferry don\'t count as stops; cafés, museums and meals are caught. Pick 5 min if you also want short photo breaks as stops. Whatever you pick, you can add a stop by hand any time with “Make this a stop”.',
+  'Takibi başlat':'Start tracking', 'Bildirim izni yok. Soruyu yine de ekranda gösteririm.':'No notification permission. I\'ll still show the question on screen.',
+  'Takip başladı. Yeni duraklar son durağından sonra eklenecek.':'Tracking started. New stops will be added after your last stop.', 'Takip başladı. Konum bekleniyor…':'Tracking started. Waiting for location…',
+  'Henüz yeterli konum yok':'Not enough locations yet', 'Rota çıkarmak için en az birkaç konum gerekiyor.':'A few locations are needed to build a route.',
+  'Kaydı sil':'Delete recording', 'Kayda devam':'Keep recording', 'Kaydı bitir':'Finish recording',
+  '<p><b>{s}</b> · {s2} · <b><span id="dlgN">{n}</span> durak</b> bulundu.</p>':'<p><b>{s}</b> · {s2} · <b><span id="dlgN">{n}</span> stops</b> found.</p>',
+  'Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.':'If you change the rule, stops are recalculated. I guess transport modes from your speed; you can change them in the list.',
+  'Sil':'Delete', 'Kaydet ve rotaya ekle':'Save and add to route', 'Kayıt silinsin mi?':'Delete the recording?', 'Bu iz geri getirilemez.':'This track can\'t be recovered.',
+  'Kayıt silindi':'Recording deleted', 'Bu izden rota çıkarılamadı':'Couldn\'t build a route from this track',
+  '{n} durak oluşturuldu. Adları ve ulaşım şekillerini kontrol et.':v => `${v.n} ${pl(v.n, 'stop', 'stops')} created. Check their names and transport modes.`,
+  '{s}\'dır burada duruyorsun. Burayı durak olarak ekleyelim mi?':'You\'ve been here for {s}. Shall we add this place as a stop?',
+  'Burayı durak olarak ekle?':'Add this place as a stop?', '{s}\'dır {n} m içinde duruyorsun.':'You\'ve stayed within {n} m for {s}.',
+  'Durak eklendi':'Stop added', 'Burası durak sayılmayacak':'This place won\'t count as a stop', '{n}. duraktasın':'You\'re at stop {n}', 'Yoldasın':'On the way',
+  'kayıt sürüyor':'recording', 'Konum bekleniyor':'Waiting for location', 'Bu nokta durak olarak işaretlendi':'This point was marked as a stop',
+  '{n} konum, {m} işaretli yer. {s}':v => `${v.n} locations, ${v.m} marked ${pl(v.m, 'place', 'places')}. ${v.s}`, '{n} konum. {s}':'{n} locations. {s}',
+  'Duraklamaları otomatik durak yaparım.':'I\'ll turn pauses into stops automatically.',
+  'Dosyada zaman bilgisi yok; sadece başlangıç, bitiş ve işaretli yerler durak olur.':'The file has no timestamps; only the start, the end and marked places become stops.',
+  'Rotaya dönüştür':'Convert to route', 'Bu GPX dosyası okunamadı':'This GPX file couldn\'t be read', 'GPS kaydı':'GPS recording',
+  'Bu kayıtta yeterli konum yok':'Not enough locations in this recording', 'Rota için yeterli konum yoktu, kayıt silindi':'There weren\'t enough locations for a route, the recording was deleted',
+  'Kayıt sürüyor. Takip ekranına dönmek için “Takip ekranı”.':'Recording in progress. Use “Tracking screen” to go back to it.', 'Takip ekranı':'Tracking screen',
+  'Yarım kalan kayıt':'Unfinished recording', '{n} saatinde başlayan bir rota kaydın var.':'You have a route recording that started at {n}.',
+  'Yeni gezi açıldı. Durak ekle ya da':'New trip opened. Add a stop or', 'Geziyi silmek için tekrar bas':'Tap again to delete the trip',
+  'Kayıt başladı. Yeni duraklar son duraktan sonra eklenecek.':'Recording started. New stops will be added after the last stop.', 'Kayıt başladı. Konum bekleniyor…':'Recording started. Waiting for location…',
+  /* dosya, yedek */
+  'Dosya indirildi':'File downloaded', 'Dosya hazır':'File ready',
+  'Bu dosyayı Rotam\'da <b>İçe aktar</b> ile açabilirsin. Telefonda “Dosyalar”a ya da buluta kaydetmen yeterli.':'You can open this file in Rotam with <b>Import</b>. On a phone, just save it to “Files” or to the cloud.',
+  'Yedek hazırlanıyor…':'Preparing backup…', 'Dosya hazırlanıyor…':'Preparing file…',
+  '{n} medya bu cihazda bulunamadı, dosyaya eklenmedi':'{n} media not found on this device, not added to the file',
+  '{n} gezi ve {m} foto/video yedeklendi':v => `${v.n} ${pl(v.n, 'trip', 'trips')} and ${v.m} ${pl(v.m, 'photo/video', 'photos/videos')} backed up`,
+  'Gezi {n} foto/video ile dosyaya kaydedildi':v => `Trip saved to the file with ${v.n} ${pl(v.n, 'photo/video', 'photos/videos')}`, 'Gezi dosyaya kaydedildi':'Trip saved to the file',
+  'Dosya hazırlanamadı. Cihazda yer kalmamış olabilir.':'The file couldn\'t be prepared. The device may be out of space.',
+  'Gezilerin ve fotoğrafların yalnızca bu cihazda saklanıyor. <b>.rotam</b> dosyası rotayı, durakları ve foto/videoları birlikte taşır.':'Your trips and photos are stored only on this device. A <b>.rotam</b> file carries the route, the stops and the photos/videos together.',
+  'Son yedek: {s}':'Last backup: {s}', '{n} gezi, {m} foto/video':v => `${v.n} ${pl(v.n, 'trip', 'trips')}, ${v.m} ${pl(v.m, 'photo/video', 'photos/videos')}`,
+  'hiç alınmadı':'never', 'Bu geziyi paylaş':'Share this trip', 'Tümünü yedekle':'Back up everything',
+  'Bu dosya okunamadı. Rotam\'dan dışa aktarılmış bir .rotam ya da .json seç.':'This file couldn\'t be read. Choose a .rotam or .json file exported from Rotam.',
+  'Gezi eklendi':'Trip added', '{n} gezi':v => `${v.n} ${pl(v.n, 'trip', 'trips')}`, '{n} gezi eklendi':v => `${v.n} ${pl(v.n, 'trip', 'trips')} added`, '{s}, {n} foto/video':v => `${v.s}, ${v.n} ${pl(v.n, 'photo/video', 'photos/videos')}`,
+  '{n} gezi zaten vardı':v => `${v.n} ${pl(v.n, 'trip was', 'trips were')} already here`, '{n} medya dosyada yoktu':'{n} media missing from the file',
+  '{n} dosya okunamadı':v => `${v.n} ${pl(v.n, 'file', 'files')} couldn't be read`,
+  'Son yedeğin {s}. Gezilerin yalnızca bu cihazda.':'Your last backup was {s}. Your trips are only on this device.',
+  'Gezilerin yalnızca bu cihazda. Bir yedek alalım mı?':'Your trips are only on this device. Shall we make a backup?', 'Yedekle':'Back up',
+  'Venedik örneği yeni gezi olarak eklendi':'Venice sample added as a new trip', 'Venedik örneği eklendi':'Venice sample added',
+  'Paneli küçült':'Collapse the panel', 'Paneli büyüt':'Expand the panel',
+  /* + menüsü, ana ekran */
+  'Durak ekle':'Add stop', 'Yer ara':'Search for a place', 'Adres, kafe, müze…':'Address, café, museum…', 'Haritaya dokunduğun yerler durak olur':'Places you tap on the map become stops',
+  'Konumumu ekle':'Add my location', 'Şu an bulunduğun yer':'Where you are right now', 'Buradan GPS ile devam et':'Continue from here with GPS',
+  'GPS ile kaydetmeye başla':'Start recording with GPS', 'Kayıt “{s}” durağından sonra rotaya eklenir':'The recording is added to the route after “{s}”', 'son durak':'last stop',
+  'Yürüdükçe rota ve duraklar kendiliğinden oluşur':'The route and stops build themselves as you go', 'Başka bir uygulamada kaydettiğin iz':'A track you recorded in another app',
+  'Konum alınıyor…':'Getting your location…', 'Konum izni verilmedi':'Location permission was denied', 'Konum alınamadı':'Couldn\'t get your location', 'Konumum':'My location',
+  'Silmek için tekrar dokun':'Tap again to delete', 'Adsız rota':'Untitled route', 'Seçenekler':'Options', 'Aç':'Open', 'Paylaş (.rotam)':'Share (.rotam)',
+  'Rota, duraklar ve fotoğraflar tek dosyada':'Route, stops and photos in one file', 'Bu rota ve fotoğrafları silinir':'This route and its photos will be deleted',
+  'Rota silinsin mi?':'Delete the route?', '“{s}” geri getirilemez.':'“{s}” can\'t be recovered.', 'Haritada planla':'Plan on the map',
+  'Durakları ara ya da haritadan seç':'Search for stops or pick them on the map', 'Yeni rota açıldı. Önce bir ad ver, sonra durak ekle.':'New route opened. Give it a name first, then add stops.',
+  'GPS ile kaydederek başla':'Start by recording with GPS',
+  /* ayarlar */
+  'Genel':'General', 'Açılış ekranı':'Start screen', 'Son rota':'Last route', 'Kayıt sürüyorsa her zaman takip ekranı açılır':'If a recording is running, the tracking screen always opens',
+  'Otomatik':'Automatic', 'Açık':'Light', 'Koyu':'Dark', 'Panel rengi haritaya uysun':'Panel color follows the map', 'Açık renkli haritada koyu, uyduda açık panel':'Dark panel on light maps, light panel on satellite',
+  'Birim':'Units', 'Kilometre':'Kilometers', 'Mil':'Miles', 'Uygulama logosu':'App logo', 'Mavi (ana)':'Blue (main)', 'Mor (Vice City)':'Purple (Vice City)',
+  'Ana ekranda, tarayıcı sekmesinde ve “Ana ekrana ekle”de kullanılır':'Used on the home screen, in the browser tab and for “Add to Home Screen”',
+  'Rota':'Route', 'Varsayılan ulaşım':'Default transport', 'Yeni eklenen ilk yol bu şekilde başlar':'The first new leg starts with this mode',
+  'En az bekleme':'Minimum stay', 'Bu kadar kalınan yer durak olur':'A place where you stay this long becomes a stop', 'Durak bildirimi':'Stop notification',
+  '“Burayı durak olarak ekle?” sorusu':'The “Add this place as a stop?” question', 'Ekranı açık tut':'Keep the screen on', 'Kilitlenince iPhone konumu durdurur':'iPhone stops location when locked',
+  'Kayıt sırasında harita':'Map while recording', 'Koyu sade harita':'Dark clean map', 'Rota ekranındaki harita':'Same as the route screen', 'GPS kaydı tam ekrandayken':'While GPS recording is full screen',
+  'Video ve animasyon':'Video and animation', 'Video kalitesi':'Video quality', 'Video kadrajı':'Video frame', 'Fotoğraf stili':'Photo style',
+  'Yedekleme':'Backup', 'Yedek hatırlatma':'Backup reminder', '{n} günde bir':'Every {n} days', 'Haftada bir':'Weekly', '{n} haftada bir':'Every {n} weeks', 'Ayda bir':'Monthly', 'Kapalı':'Off',
+  'Şimdi yedekle':'Back up now', 'Henüz yedek alınmadı':'No backup yet', 'Yedekten geri yükle':'Restore from backup', '.rotam dosyası seç':'Choose a .rotam file',
+  'Hakkında':'About', 'Tüm verileri sil':'Delete all data', 'Rotalar, fotoğraflar ve ayarlar bu cihazdan silinir':'Routes, photos and settings are deleted from this device',
+  'Rotam logosu':'Rotam logo', 'Tüm veriler silinsin mi?':'Delete all data?',
+  'Bütün rotaların, fotoğrafların, kayıtların ve ayarların bu cihazdan silinir. Önce yedek almanı öneririm.':'All your routes, photos, recordings and settings will be deleted from this device. I recommend making a backup first.',
+  'Önce yedekle':'Back up first', 'Hepsini sil':'Delete everything', '{n} eski GPS kaydı rotalarına eklendi':v => `${v.n} old GPS ${pl(v.n, 'recording', 'recordings')} added to your routes`,
+  'Kayıt · {s}':'Recording · {s}',
+  /* kayıt duraklatma ve kilit ekranı (iPhone uygulaması) */
+  'Ekran açık kalırsa kayıt kesintisiz sürer. Telefon kilitlenince tarayıcı konumu durdurabilir; döndüğünde kaldığın yerden devam eder. Uzun yolculuklarda bir GPS uygulamasıyla kaydedip GPX içe aktarmak daha sağlam.':'If the screen stays on, recording runs without gaps. When the phone locks, the browser may stop location; when you come back it picks up where you left off. For long journeys, recording with a GPS app and importing the GPX is more reliable.',
+  'Kayıt duraklatıldı':'Recording paused', 'Kayıt devam ediyor':'Recording resumed', 'Duraklatıldı':'Paused',
+  'Telefon kilitliyken de kayıt sürer. Kilit ekranındaki bildirimden duraklatabilir, durak ekleyebilir ya da kaydı bitirebilirsin. Konum izninde “Her Zaman”ı seçersen iOS kaydı daha az keser.':'Recording continues while your phone is locked. From the lock screen notification you can pause, add a stop or finish the recording. Choosing “Always” for location permission makes iOS interrupt the recording less.'
+};
+const I18N_TPL = [], I18N_HAS = /[A-Za-zÇĞİÖŞÜçğıöşü]/;
+for (const k in I18N_EN) if (/\{[a-z]\d?\}/.test(k)){
+  const names = [];
+  const rx = k.split(/(\{[a-z]\d?\})/).map(p => { const m = /^\{([a-z]\d?)\}$/.exec(p); if (!m) return p.replace(/[.*+?^$()|[\]\\]/g, '\\$&'); names.push(m[1]); return m[1][0] === 'n' || m[1][0] === 'm' ? '([-+±~]?[\\d][\\d.,:]*)' : k.includes(' · ') ? '(.+?)' : '((?:(?! · ).)+?)'; }).join('');
+  I18N_TPL.push({k, re:new RegExp('^' + rx + '$'), names, w:k.replace(/\{[a-z]\d?\}/g, '').length});
+}
+I18N_TPL.sort((a, b) => b.w - a.w);
+const I18N_CACHE = new Map();
+const fillV = (v, vars) => typeof v === 'function' ? v(vars) : String(v).replace(/\{([a-z]\d?)\}/g, (m, k) => vars[k] != null ? vars[k] : m);
+function trEN(s, depth = 0){
+  if (!s || !I18N_HAS.test(s)) return s;
+  if (Object.prototype.hasOwnProperty.call(I18N_EN, s)) return fillV(I18N_EN[s], {});
+  if (depth > 3) return s;
+  if (!depth && I18N_CACHE.has(s)) return I18N_CACHE.get(s);
+  let out = s;
+  for (const T of I18N_TPL){
+    const m = T.re.exec(s); if (!m) continue;
+    const vars = {}; T.names.forEach((n, i) => { vars[n] = n[0] === 'n' || n[0] === 'm' ? m[i + 1] : trEN(m[i + 1], depth + 1); });
+    out = fillV(I18N_EN[T.k], vars); break;
+  }
+  if (out === s && s.includes(' · ')){ const parts = s.split(' · '), tp = parts.map(p => trEN(p, depth + 1)); if (tp.some((p, i) => p !== parts[i])) out = tp.join(' · '); }
+  if (!depth){ if (I18N_CACHE.size > 3000) I18N_CACHE.clear(); I18N_CACHE.set(s, out); }
+  return out;
+}
+/* tt: kod içinden çeviri. vars verilirse anahtar şablondur ({n} vb. doldurulur). */
+function tt(s, vars){
+  if (vars){ if (LANG === 'en' && Object.prototype.hasOwnProperty.call(I18N_EN, s)) return fillV(I18N_EN[s], vars); return fillV(s, vars); }
+  return LANG === 'en' ? trEN(s) : s;
+}
+/* DOM çevirisi: her düğümün Türkçe aslı saklanır; dil değişince aslından yeniden çevrilir */
+const I18N_ATTRS = ['title', 'aria-label', 'placeholder', 'alt'], I18N_INLINE = /^(B|I|EM|STRONG|BR|SMALL|SPAN|U)$/;
+const trText = new WeakMap(), trAttr = new WeakMap(), trHTML = new WeakMap();
+function i18nText(n){
+  const cur = n.nodeValue, r = trText.get(n), src = r && cur === r.out ? r.src : cur;
+  const core = src.trim(); let out = src;
+  if (LANG === 'en' && core){ const x = trEN(core); if (x !== core) out = src.replace(core, () => x); }
+  trText.set(n, {src, out}); if (out !== cur) n.nodeValue = out;
+}
+function i18nAttr(el, a){
+  const cur = el.getAttribute(a); if (cur == null) return;
+  let m = trAttr.get(el); if (!m) trAttr.set(el, m = {});
+  const r = m[a], src = r && cur === r.out ? r.src : cur;
+  const out = LANG === 'en' ? trEN(src.trim()) : src;
+  m[a] = {src, out}; if (out !== cur) el.setAttribute(a, out);
+}
+/* <b> gibi biçimli parçalar içeren tek cümleler (ör. ipucu paragrafları) bütün olarak çevrilir */
+function i18nMixed(el){
+  if (!el.firstElementChild || el.id === 'map' || (LANG === 'tr' && !trHTML.has(el))) return false;
+  let txt = false; for (const c of el.childNodes) if (c.nodeType === 3 && c.nodeValue.trim()) { txt = true; break; }
+  if (!txt) return false;
+  for (const d of el.querySelectorAll('*')) if (!I18N_INLINE.test(d.tagName) || d.id) return false;
+  const cur = el.innerHTML.replace(/\s+/g, ' ').trim(), r = trHTML.get(el), src = r && cur === r.out ? r.src : cur;
+  const out = LANG === 'en' ? trEN(src) : src;
+  if (out === src && LANG === 'en') return false;
+  const norm = h => { const t = document.createElement('template'); t.innerHTML = h; return t.innerHTML.replace(/\s+/g, ' ').trim(); };
+  const outN = norm(out); trHTML.set(el, {src, out:outN}); if (outN !== cur) el.innerHTML = out;
+  return true;
+}
+let i18nOn = LANG === 'en';   /* Türkçe açılıp hiç İngilizceye geçilmediyse DOM'a hiç dokunulmaz */
+function i18nWalk(root){
+  if (!i18nOn) return;
+  if (root.nodeType === 3){ if (root.parentNode && !/^(SCRIPT|STYLE)$/.test(root.parentNode.nodeName)) i18nText(root); return; }
+  if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+  if (root.nodeType === 1){
+    if (/^(SCRIPT|STYLE|svg|SVG|CANVAS|TEMPLATE)$/.test(root.nodeName) || (root.classList && root.classList.contains('maplibregl-map'))) return;
+    for (const a of I18N_ATTRS) if (root.hasAttribute(a)) i18nAttr(root, a);
+    if (i18nMixed(root)) return;
+  }
+  for (let c = root.firstChild; c; c = c.nextSibling) i18nWalk(c);
+}
+const i18nObs = new MutationObserver(recs => {
+  if (!i18nOn) return;
+  for (const r of recs){
+    if (r.type === 'characterData') i18nText(r.target);
+    else if (r.type === 'attributes') i18nAttr(r.target, r.attributeName);
+    else r.addedNodes.forEach(n => { if (n.isConnected) i18nWalk(n); });
+  }
+});
+function i18nApply(){ document.documentElement.lang = LANG; i18nWalk(document.body); document.title = tt('Rotam'); }
+i18nApply();
+i18nObs.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:I18N_ATTRS});
 let uid = 0;
 const newId = p => p + Date.now().toString(36) + (++uid).toString(36);
 /* Kullanıcı ayarları (Ayarlar ekranı) */
@@ -1009,12 +1287,12 @@ const VENICE = [
 /* örnekte yürüyüş dışında: tekne, gondol, traghetto, People Mover */
 const VENICE_MODES = ['vaporetto', 'vaporetto', 'walk', 'walk', 'gondola', 'walk', 'traghetto', 'walk', 'walk', 'walk', 'cable'];
 function sampleTrip(){
-  const stops = VENICE.map(([name, lat, lng, note]) => ({id:newId('s'), name, lat, lng, note, media:[]}));
+  const stops = VENICE.map(([name, lat, lng, note]) => ({id:newId('s'), name, lat, lng, note:tt(note), media:[]}));
   const segs = stops.slice(1).map(() => ({mode:'walk', vias:[], free:false}));
   segs[0] = {mode:'vaporetto', free:false, vias:[[45.4372,12.3096],[45.4318,12.3150],[45.4298,12.3232],[45.4284,12.3330],[45.4288,12.3398]]};
   segs[1] = {mode:'vaporetto', free:false, vias:[[45.4318,12.3428]]};
   VENICE_MODES.forEach((m, i) => { if (m && i > 1) segs[i] = {mode:m, vias:i === 6 ? [[45.4321,12.3327]] : [], free:false}; });
-  return {v:4, id:newId('t'), title:'Venedik, 12 Ekim', sampleV:2, stops, segs};
+  return {v:4, id:newId('t'), title:tt('Venedik, 12 Ekim'), sampleV:2, stops, segs};
 }
 
 /* ---------- Kayıt: geziler localStorage'da, medya IndexedDB'de ---------- */
@@ -1440,7 +1718,7 @@ function drawLines(){
       .on('click', ev => {
         L.DomEvent.stopPropagation(ev);
         const p = [ev.latlng.lat, ev.latlng.lng];
-        if (clickAdd) addStop({name:`Durak ${S.stops.length + 1}`, lat:p[0], lng:p[1], note:''});
+        if (clickAdd) addStop({name:tt('Durak {n}', {n:S.stops.length + 1}), lat:p[0], lng:p[1], note:''});
         else if (activeSeg === i) addVia(i, p); else setActive(i);
       })
       .bindTooltip(`${esc(S.stops[i].name)} → ${esc(S.stops[i+1].name)} · ${m.ad}${ghost ? ' (gizli)' : ''}`, {sticky:true, className:'linelabel'});
@@ -1623,8 +1901,8 @@ function renderStats(){
   let walk = 0, total = 0;
   S.segs.forEach((s, i) => { if (s.dist == null || segGhost(i)) return; total += s.dist; if (s.mode === 'walk') walk += s.dist; });
   $('stWalk').textContent = fmtKm(walk);
-  $('stSteps').textContent = Math.round(walk/1000*STEPS_PER_KM).toLocaleString('tr-TR');
-  $('stTotal').textContent = total >= 100000 ? Math.round((SET.unit === 'mi' ? total / MI * 1000 : total)/1000).toLocaleString('tr-TR') : fmtKm(total);
+  $('stSteps').textContent = Math.round(walk/1000*STEPS_PER_KM).toLocaleString(loc());
+  $('stTotal').textContent = total >= 100000 ? Math.round((SET.unit === 'mi' ? total / MI * 1000 : total)/1000).toLocaleString(loc()) : fmtKm(total);
   $('stStops').textContent = S.stops.filter(s => !s.hidden).length;
   $('titleCard').textContent = S.title || '';
   $('titleCard').hidden = !S.title;
@@ -1892,7 +2170,7 @@ function addVia(i, p){
 map.on('click', e => {
   const p = [e.latlng.lat, e.latlng.lng];
   if (activeSeg >= 0) addVia(activeSeg, p);
-  else if (clickAdd) addStop({name:`Durak ${S.stops.length + 1}`, lat:p[0], lng:p[1], note:''});
+  else if (clickAdd) addStop({name:tt('Durak {n}', {n:S.stops.length + 1}), lat:p[0], lng:p[1], note:''});
 });
 function addStop(st){
   const prevStop = S.stops[S.stops.length - 1];
@@ -2952,7 +3230,7 @@ function vxStep(X, dt){
       X.lastSeg = s.i; X.prevP = null;
       if (s.vis){
         const st = S.stops[s.i], nv = nextVis(s.i);
-        X.cap = {k:`Durak ${pad2(nums[s.i])}${st.arr ? ' · ' + hhmm(st.arr) : ''}`, v:st.name, s:st.note || `Sırada ${m.ad.toLowerCase()} ile ${nv >= 0 ? S.stops[nv].name : S.stops[s.i+1].name}`, color:X.TH.ink};
+        X.cap = {k:tt(`Durak ${pad2(nums[s.i])}${st.arr ? ' · ' + hhmm(st.arr) : ''}`), v:tt(st.name), s:tt(st.note || `Sırada ${m.ad.toLowerCase()} ile ${nv >= 0 ? S.stops[nv].name : S.stops[s.i+1].name}`), color:X.TH.ink};
       }
       X.pos = s.g[0];
       if (vxWants(X, s.i)){ vxBeginSettle(X, s.i, s.g[0], tl.zAt(t)); return; }
@@ -2964,7 +3242,7 @@ function vxStep(X, dt){
         X.capSeg = s.i;
         const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
         const seg = S.segs[s.i], real = seg && seg.durMs ? seg.durMs / 60000 : seg && seg.min ? seg.min : s.len / 1000 / modeKmh(seg ? seg.mode : 'walk', s.len) * 60;
-        X.cap = {k:m.ad, v:`${from.name} → ${to.name}`, s:`${fmtKm(s.len)} ${UL()} · ${seg && seg.durMs ? '' : 'yaklaşık '}${fmtMin(real)}`, color:mcol(m)};
+        X.cap = {k:tt(m.ad), v:tt(`${from.name} → ${to.name}`), s:tt(`${fmtKm(s.len)} ${UL()} · ${seg && seg.durMs ? '' : 'yaklaşık '}${fmtMin(real)}`), color:mcol(m)};
       }
       const raw = (t - s.pauseEnd) / (s.t1 - s.pauseEnd), frac = ease(raw), d = s.len * frac;
       const r = pointAtDist(s, d);
@@ -2984,7 +3262,7 @@ function vxStep(X, dt){
     pos = [S.stops[li].lat, S.stops[li].lng]; waiting = true; camPos = pos; camZ = tl.zAt(t);
     if (X.capSeg !== 'end'){
       X.capSeg = 'end';
-      X.cap = {k:'Son durak', v:S.stops[li].name, s:`${$('stTotal').textContent} ${UL()} yol · ${$('stWalk').textContent} ${UL()} yürüyüş · ${$('stSteps').textContent} adım`, color:X.TH.ink};
+      X.cap = {k:tt('Son durak'), v:tt(S.stops[li].name), s:tt(`${$('stTotal').textContent} ${UL()} yol · ${$('stWalk').textContent} ${UL()} yürüyüş · ${$('stSteps').textContent} adım`), color:X.TH.ink};
       X.pos = pos;
       if (vxWants(X, li)){ vxBeginSettle(X, li, pos, tl.zAt(t)); return; }
     }
@@ -3161,7 +3439,7 @@ function vxMover(c, X){
 function vxCaption(c, X){
   const cap = X.cap; if (!cap) return;
   const TH = X.TH, x = 16, y = 16, maxW = Math.min(380, X.Wl - 120), inner = maxW - 32;
-  vxFont(c, 600, 10.5, VXF.B); vxLS(c, 1.15); const kT = cap.k.toLocaleUpperCase('tr-TR'), kw = vxTW(c, kT) + 15;
+  vxFont(c, 600, 10.5, VXF.B); vxLS(c, 1.15); const kT = cap.k.toLocaleUpperCase(loc()), kw = vxTW(c, kT) + 15;
   vxFont(c, 850, 23, VXF.D, 'semi-expanded'); vxLS(c, -.35); const vL = vxWrap(c, cap.v, inner, 3); const vw = Math.max(0, ...vL.map(l => vxTW(c, l)));
   vxFont(c, 400, 12.5, VXF.B); vxLS(c, 0); const sL = cap.s ? vxWrap(c, cap.s, inner, 2) : []; const sw = Math.max(0, ...sL.map(l => vxTW(c, l)));
   const w = Math.min(maxW, Math.max(kw, vw, sw) + 32), h = 12 + 10.5 + 6 + vL.length * 24.4 + (sL.length ? 4 + sL.length * 18 : 0) + 13;
@@ -3590,11 +3868,11 @@ let vxPrefs = {q:'1080', r:'r916', fps:30, hq:true};
 try { const p = JSON.parse(localStorage.getItem('rotam-export')); if (p && VX_Q[p.q] && VX_R[p.r]) vxPrefs = {q:p.q, r:p.r, fps:+p.fps === 60 ? 60 : 30, hq:p.hq !== false}; } catch(e){}
 function vxEstText(f){
   const ms = vxEstimate(), mb = vxBr(f.q, f.fps, f.hq === '1') * (f.hq === '1' ? .55 : 1) * (vxApple() && window.VideoEncoder ? VX_HEVC : 1) * ms / 1000 / 8 / 1e6, [W, H] = vxSize(f.q, f.r);
-  let t = `Çıktı ${W}×${H}, ${f.fps} fps · yaklaşık ${fmtClock(ms)} · ~${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
-  if (!mapSrc().vec) t += '<br>Bu harita resim karolarından oluşuyor; yazılar her ölçekte keskin kalsın istersen sağ üstten bir <b>vektör</b> harita seç.';
-  if (f.hq !== '1') t += '<br>Küçük dosyada tüm harita hareket ederken bloklaşma görülebilir.';
-  if (isMobile() && f.q === '2160') t += '<br><b>Telefonda 4K uzun sürer, bellek yetmeyebilir; 1080p önerilir.</b>';
-  else if (isMobile() && mb > 350) t += '<br><b>Dosya büyük; telefonda bellek yetmeyebilir.</b>';
+  let t = tt(`Çıktı ${W}×${H}, ${f.fps} fps · yaklaşık ${fmtClock(ms)} · ~${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`);
+  if (!mapSrc().vec) t += tt('<br>Bu harita resim karolarından oluşuyor; yazılar her ölçekte keskin kalsın istersen sağ üstten bir <b>vektör</b> harita seç.');
+  if (f.hq !== '1') t += tt('<br>Küçük dosyada tüm harita hareket ederken bloklaşma görülebilir.');
+  if (isMobile() && f.q === '2160') t += tt('<br><b>Telefonda 4K uzun sürer, bellek yetmeyebilir; 1080p önerilir.</b>');
+  else if (isMobile() && mb > 350) t += tt('<br><b>Dosya büyük; telefonda bellek yetmeyebilir.</b>');
   return t;
 }
 async function openExport(){
@@ -3780,7 +4058,7 @@ function buildFromTrack(pts, {diam = 100, minMs = 5 * 60000, marks = [], noStays
     }
   }
   if (A.length === 1) A.push({kind:'end', i0:n - 1, i1:n - 1, lat:pN[0], lng:pN[1], arr:pN[2], dep:pN[2]});
-  const stops = A.map((a, k) => ({id:newId('s'), name:a.name || (k === 0 ? 'Başlangıç' : k === A.length - 1 && a.kind === 'end' ? 'Bitiş' : `Durak ${k + 1}`), auto:true,
+  const stops = A.map((a, k) => ({id:newId('s'), name:a.name || (k === 0 ? tt('Başlangıç') : k === A.length - 1 && a.kind === 'end' ? tt('Bitiş') : tt('Durak {n}', {n:k + 1})), auto:true,
     lat:a.lat, lng:a.lng, note:'', media:[], hidden:false, arr:a.arr, dep:a.dep}));
   for (let k = 0; k < A.length; k++){
     const a = A[k], b = A[k + 1];
@@ -4157,7 +4435,7 @@ async function finishTracking(){
       const f = w.querySelector('[name=diam]'), g = w.querySelector('[name=min]');
       w.querySelector('#dlgN').textContent = buildFromTrack(P, {diam:+f.value, minMs:+g.value * 60000, marks:REC.marks, skip}).stops.length;
     }),
-    body:`<p><b>${fmtKm(REC.dist)} ${UL()}</b> · ${fmtClock(P[P.length - 1][2] - P[0][2])} · <b><span id="dlgN">${preview.stops.length}</span> durak</b> bulundu.</p>${ruleFields()}<p class="hint">Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.</p>`,
+    body:`${tt('<p><b>{s}</b> · {s2} · <b><span id="dlgN">{n}</span> durak</b> bulundu.</p>', {s:fmtKm(REC.dist) + ' ' + UL(), s2:fmtClock(P[P.length - 1][2] - P[0][2]), n:preview.stops.length})}${ruleFields()}<p class="hint">Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.</p>`,
     buttons:[{label:'Sil', value:'drop', danger:true}, {label:'Kayda devam', value:'go'}, {label:'Kaydet ve rotaya ekle', value:'make', primary:true}]});
   if (!r || r.k === 'go') return;
   if (r.k === 'drop'){
@@ -4168,7 +4446,7 @@ async function finishTracking(){
   takeRule(r.form);
   const target = REC.target, tripId = REC.tripId, marks = REC.marks, pts = P.slice();
   stopTracking(false);
-  applyTrack(pts, {marks, skip, target, tripId, title:'Kayıt · ' + new Date(pts[0][2]).toLocaleDateString('tr-TR', {day:'numeric', month:'long'})});
+  applyTrack(pts, {marks, skip, target, tripId, title:tt('Kayıt · {s}', {s:new Date(pts[0][2]).toLocaleDateString(loc(), {day:'numeric', month:'long'})})});
 }
 function applyTrack(pts, {marks = [], skip = [], target = 'new', tripId, title = '', noStays = false} = {}){
   const {stops} = buildFromTrack(pts, {diam:recRule.diam, minMs:recRule.min * 60000, marks, noStays, skip});
@@ -4238,7 +4516,8 @@ $('rhAskNo').onclick = () => recAnswer('skip');
 function recNote(title, body, opt = {}){
   if (NAT){ if (REC && REC.notify) natNote(opt); return; }
   if (!REC || !REC.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
-  const o = {body, icon:'icons/icon-192.png', badge:'icons/favicon-64.png', lang:'tr', ...opt};
+  title = tt(title); body = tt(body); if (opt.actions) opt = {...opt, actions:opt.actions.map(a => ({...a, title:tt(a.title)}))};
+  const o = {body, icon:'icons/icon-192.png', badge:'icons/favicon-64.png', lang:LANG, ...opt};
   const plain = () => { try { const x = {...o}; delete x.actions; new Notification(title, x); } catch(e){} };
   if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, o)).catch(plain);
   else plain();
@@ -4306,7 +4585,7 @@ $('gpxFile').onchange = async e => {
         if (REC.pts.length < 2){ stopTracking(false); toast('Rota için yeterli konum yoktu, kayıt silindi'); return; }
         const skip = REC.asked.filter(a => a.ans === 'skip'), target = REC.target, tripId = REC.tripId, marks = REC.marks, pts = REC.pts.slice();
         stopTracking(false);
-        applyTrack(pts, {marks, skip, target, tripId, title:'Kayıt · ' + new Date(pts[0][2]).toLocaleDateString('tr-TR', {day:'numeric', month:'long'})});
+        applyTrack(pts, {marks, skip, target, tripId, title:tt('Kayıt · {s}', {s:new Date(pts[0][2]).toLocaleDateString(loc(), {day:'numeric', month:'long'})})});
         if (isMobile()) setSheet('half');
         return;
       }
@@ -4455,7 +4734,7 @@ async function importRotam(f){
 /* Yedek takibi: son tam yedeğin zamanı ve o anki içerik imzası */
 const BK_KEY = 'rotam-backup', BK_NAG = 'rotam-backup-nag', DAY = 864e5;
 let backupInfo = {}; try { backupInfo = JSON.parse(localStorage.getItem(BK_KEY)) || {}; } catch(e){}
-const isSampleOnly = t => !t.stops.length || (t.title === 'Venedik, 12 Ekim' && !t.stops.some(s => s.media.length));
+const isSampleOnly = t => !t.stops.length || ((t.title === 'Venedik, 12 Ekim' || t.title === I18N_EN['Venedik, 12 Ekim']) && !t.stops.some(s => s.media.length));
 const hasOwnData = () => DB.trips.some(t => !isSampleOnly(t));
 const backupDue = () => hasOwnData() && backupInfo.sig !== allSig() && SET.bkDays > 0 && (!backupInfo.at || Date.now() - backupInfo.at > SET.bkDays * DAY);
 const agoTR = ms => { const d = Math.floor(ms / DAY); return d < 1 ? 'bugün' : d === 1 ? 'dün' : d + ' gün önce'; };
@@ -4892,7 +5171,7 @@ $('hmNew').onclick = () => openSheet('Yeni rota', [
     const t = {v:4, id:newId('t'), title:'', stops:[], segs:[]}; DB.trips.unshift(t); openTrip(t); go('editor'); setSheet('half');
     toast('Yeni rota açıldı. Önce bir ad ver, sonra durak ekle.'); }},
   {icon:IC.rec, cls:'rec', label:'GPS ile kaydederek başla', sub:'Yürüdükçe rota ve duraklar kendiliğinden oluşur', fn:() => {
-    const t = {v:4, id:newId('t'), title:'Kayıt · ' + new Date().toLocaleDateString('tr-TR', {day:'numeric', month:'long'}), stops:[], segs:[]};
+    const t = {v:4, id:newId('t'), title:tt('Kayıt · {s}', {s:new Date().toLocaleDateString(loc(), {day:'numeric', month:'long'})}), stops:[], segs:[]};
     DB.trips.unshift(t); openTrip(t); go('editor'); quickTrack('append'); }}
 ]);
 
@@ -4915,10 +5194,20 @@ const tog = (id, label, on, sub) => `<label class="sp-row"><span>${label}${sub ?
 const act = (id, label, sub, cls) => `<button class="sp-row ${cls || ''}" data-act="${id}"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
 const grp = (t, rows) => `<div class="sp-g">${t}</div><div class="sp-box">${rows.join('')}</div>`;
 function themeVal(){ return baseTheme() || 'auto'; }
+/* Dil değişimi: sayfa yenilenmeden tüm metinler yeni dile geçer */
+function setLang(v){
+  if ((v !== 'tr' && v !== 'en') || v === LANG) return;
+  LANG = v; try { localStorage.setItem(LANG_KEY, v); } catch(e){}
+  I18N_CACHE.clear(); i18nOn = true; i18nApply();
+  renderAll(); renderTrips(); renderHome(); renderSettings();
+  window.dispatchEvent(new CustomEvent('rotam-lang', {detail:v}));
+}
+Object.assign(window.__rotam || (window.__rotam = {}), {setLang, tt, lang:() => LANG});
 function renderSettings(){
   const A = SET.anim || {};
   $('spBody').innerHTML = [
     grp('Genel', [
+      pick('lang', 'Dil', LANG, [['tr', 'Türkçe'], ['en', 'English']], 'Uygulamanın dili'),
       pick('open', 'Açılış ekranı', SET.open, [['home', 'Ana ekran'], ['last', 'Son rota']], 'Kayıt sürüyorsa her zaman takip ekranı açılır'),
       pick('theme', 'Tema', themeVal(), [['auto', 'Otomatik'], ['light', 'Açık'], ['dark', 'Koyu']]),
       tog('uiAuto', 'Panel rengi haritaya uysun', SET.uiAuto === true, 'Açık renkli haritada koyu, uyduda açık panel'),
@@ -4966,6 +5255,7 @@ $('spBody').addEventListener('change', e => {
   if (id === 'uiAuto'){ SET.uiAuto = v; saveSet(); applyAutoUI(); }
   if (id === 'logo'){ SET.logo = v; saveSet(); applyLogo(); }
   if (id === 'unit'){ SET.unit = v; saveSet(); syncUnits(); renderAll(); }
+  if (id === 'lang') setLang(v);
   if (id === 'theme'){
     const de = document.documentElement;
     try { v === 'auto' ? localStorage.removeItem('rotam-theme') : localStorage.setItem('rotam-theme', v); } catch(err){}
