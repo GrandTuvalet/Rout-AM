@@ -107,7 +107,7 @@ function synth(){
   // ---- service worker ----
   {
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-    ok('SW: bildirim tıklaması işlenir ve sürüm yenilendi', /notificationclick/.test(sw) && /postMessage/.test(sw) && /rotam-v2/.test(sw));
+    ok('SW: bildirim tıklaması işlenir ve sürüm yenilendi', /notificationclick/.test(sw) && /postMessage/.test(sw) && /rotam-v([2-9]|\d{2,})'/.test(sw));
   }
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
   console.log('TOPLAM', R.length, 'başarısız', R.filter(r => r[0] === 'FAIL').length);
