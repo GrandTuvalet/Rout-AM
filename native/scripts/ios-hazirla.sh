@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# macOS'ta (GitHub Actions) çalışır: `npx cap add ios` sonrası projeyi Rotam'a göre ayarlar.
+# Kullanım: scripts/ios-hazirla.sh <sürüm> <derleme-no>
+set -euo pipefail
+cd "$(dirname "$0")/.."
+VER="${1:-0.3}"; BUILD="${2:-1}"
+APP=ios/App/App
+PL="$APP/Info.plist"
+pb() { /usr/libexec/PlistBuddy -c "$1" "$PL"; }
+set_str() { pb "Delete :$1" 2>/dev/null || true; pb "Add :$1 string $2"; }
+
+# Simge ve açılış ekranı
+cp resources/icon-1024.png "$APP/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
+for f in splash-2732x2732.png splash-2732x2732-1.png splash-2732x2732-2.png; do
+  cp resources/splash-2732.png "$APP/Assets.xcassets/Splash.imageset/$f"
+done
+
+# Görünen ad, sürüm
+set_str CFBundleDisplayName "Rotam Dev"
+set_str CFBundleShortVersionString "$VER"
+set_str CFBundleVersion "$BUILD"
+set_str CFBundleDevelopmentRegion "tr"
+
+# İzin açıklamaları (eksik olursa iOS uygulamayı kapatır)
+set_str NSLocationWhenInUseUsageDescription "Rotam, yolculuğunu kaydetmek ve haritada nerede olduğunu göstermek için konumunu kullanır."
+set_str NSLocationAlwaysAndWhenInUseUsageDescription "Rotam, telefon kilitliyken de yolculuğunu kaydetmeye devam edebilmek için konumunu kullanır."
+set_str NSCameraUsageDescription "Rotam, durağa fotoğraf eklemek için kamerayı kullanır."
+set_str NSMicrophoneUsageDescription "Rotam, kamera ile video çekerken mikrofonu kullanır."
+set_str NSPhotoLibraryUsageDescription "Rotam, duraklara fotoğraf eklemek için fotoğraflarını kullanır."
+set_str NSPhotoLibraryAddUsageDescription "Rotam, dışa aktardığın videoyu Fotoğraflar'a kaydedebilmek için izin ister."
+pb "Delete :ITSAppUsesNonExemptEncryption" 2>/dev/null || true
+pb "Add :ITSAppUsesNonExemptEncryption bool false"
+
+# Dosyalar uygulamasında görünsün (yedekler için)
+pb "Delete :UIFileSharingEnabled" 2>/dev/null || true
+pb "Add :UIFileSharingEnabled bool true"
+pb "Delete :LSSupportsOpeningDocumentsInPlace" 2>/dev/null || true
+pb "Add :LSSupportsOpeningDocumentsInPlace bool false"
+
+echo "Info.plist hazır:"; plutil -p "$PL"

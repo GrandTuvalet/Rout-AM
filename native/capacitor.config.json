@@ -1,0 +1,11 @@
+{
+  "appId": "app.rotam.dev",
+  "appName": "Rotam Dev",
+  "webDir": "www",
+  "backgroundColor": "#0b1222",
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Rotam",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
