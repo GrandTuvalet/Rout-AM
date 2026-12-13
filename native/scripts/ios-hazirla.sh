@@ -9,11 +9,18 @@ PL="$APP/Info.plist"
 pb() { /usr/libexec/PlistBuddy -c "$1" "$PL"; }
 set_str() { plutil -replace "$1" -string "$2" "$PL"; }   # plutil: kesme işaretli metinlerde sorun çıkmaz
 
-# Simge ve açılış ekranı
+# Simge
 cp resources/icon-1024.png "$APP/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
-for f in splash-2732x2732.png splash-2732x2732-1.png splash-2732x2732-2.png; do
-  cp resources/splash-2732.png "$APP/Assets.xcassets/Splash.imageset/$f"
-done
+# Açılış: logo/renkli ekran yok; uygulamanın kendi zemin rengi (açık/koyu temaya göre), mavi flaş olmaz
+SP="$APP/Assets.xcassets/Splash.imageset"
+rm -f "$SP"/*.png
+cp resources/launch-light.png "$SP/launch-light.png"
+cp resources/launch-dark.png "$SP/launch-dark.png"
+cat > "$SP/Contents.json" <<'JSON'
+{"images":[{"idiom":"universal","filename":"launch-light.png"},
+ {"idiom":"universal","filename":"launch-dark.png","appearances":[{"appearance":"luminosity","value":"dark"}]}],
+ "info":{"version":1,"author":"xcode"}}
+JSON
 
 # Görünen ad, sürüm
 set_str CFBundleDisplayName "RoutAN Dev"

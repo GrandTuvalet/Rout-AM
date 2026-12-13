@@ -2,7 +2,6 @@
   "appId": "app.rotam.dev",
   "appName": "RoutAN Dev",
   "webDir": "www",
-  "backgroundColor": "#1f6bff",
   "ios": {
     "contentInset": "never",
     "scheme": "RoutAN",
@@ -11,13 +10,6 @@
     "webContentsDebuggingEnabled": true
   },
   "plugins": {
-    "SplashScreen": {
-      "launchAutoHide": false,
-      "launchShowDuration": 0,
-      "backgroundColor": "#1f6bff",
-      "showSpinner": false,
-      "iosSpinnerStyle": "small"
-    },
     "LocalNotifications": {
       "presentationOptions": [
         "list"

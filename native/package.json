@@ -17,7 +17,6 @@
     "@capacitor/ios": "8.7.1",
     "@capacitor/local-notifications": "8.3.1",
     "@capacitor/share": "8.0.3",
-    "@capacitor/splash-screen": "8.0.2",
     "routan-photos": "file:plugins/routan-photos"
   },
   "devDependencies": {

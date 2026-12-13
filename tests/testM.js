@@ -22,6 +22,8 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
   ok('Varsayılan: panel sistem temasında kalır (haritaya göre değişmez)', !d.documentElement.dataset.theme);
   $('hmSet').click(); await sleep(30);
   { const u = $('spBody').querySelector('[data-set="uiAuto"]'); ok('"Panel rengi haritaya uysun" varsayılan kapalı', u && !u.checked); u.checked = true; u.dispatchEvent(new w.Event('change', {bubbles:true})); await sleep(20); }
+  ok('Ayarlar sayfası haritaya uymaz (temada kalır)', !d.documentElement.dataset.theme);
+  w.dispatchEvent(new w.PopStateEvent('popstate', {state:{rv:'editor'}})); await sleep(30);
   tile('vsade'); await sleep(20); tile('vrenk'); await sleep(30);
   ok('Renkli (açık) haritada panel koyu', d.documentElement.dataset.theme === 'dark');
   tile('sat'); await sleep(30);

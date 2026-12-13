@@ -808,6 +808,30 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
 .csm .cso span{flex:1;min-width:0}
 @media (pointer:coarse){.csm .cso{min-height:46px;font-size:15px}}
 @media (prefers-reduced-motion:reduce){.csm,.csm .ck{transition:none}}
+/* ---- Marka renkleri: seçili logonun renkleri ana düğmelerde ve vurgularda (Mavi ana / Mor alternatif) ---- */
+:root{--b1:#1d4bff;--b2:#16d9f7;--b3:#16d9f7;--brand:linear-gradient(120deg,var(--b1),var(--b2));--brand-ink:#1d6bff;--on-brand:#fff;--brand-glow:0 8px 22px rgb(29 75 255 / .32)}
+:root[data-theme="dark"]{--brand-ink:#5b93ff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--brand-ink:#5b93ff}}
+:root[data-logo="mor"]{--b1:#2fc6e8;--b2:#7b5cf6;--b3:#e558c9;--brand:linear-gradient(120deg,var(--b1),var(--b2) 55%,var(--b3));--brand-ink:#7b5cf6;--brand-glow:0 8px 22px rgb(123 92 246 / .34)}
+.hm-new,.hm-go,.dlg-a .btn-p,.play,.rh-end,body.takip .rhb-end,.toast button,.done-add,.add-tile i,.cnt,.bub-n{background:var(--brand);color:var(--on-brand);border-color:transparent}
+.hm-new,.dlg-a .btn-p,.play,body.takip .rhb-end,.done-add{box-shadow:var(--brand-glow)}
+.chip[aria-pressed="true"],.dm-tiles button[aria-pressed="true"],#zoomBtn[aria-pressed="true"],.seg.active .pbtn.edit,.pin.sel{background:var(--brand);color:var(--on-brand);border-color:transparent}
+.vx-bar i,.bar i,.sc-rail i{background:var(--brand)}
+.sc-rail b{background:var(--brand-ink)}
+.sw input:checked+i{background:var(--brand)}
+.sp-g{color:var(--brand-ink)}
+:root[data-logo="mor"][data-theme="dark"]{--brand-ink:#a28bff}
+@media (prefers-color-scheme: dark){:root[data-logo="mor"]:not([data-theme="light"]){--brand-ink:#a28bff}}
+.fin-n{font:700 17px var(--body)!important;color:var(--ink)!important;margin:6px 0 2px!important}
+.fin-n b{font:700 26px var(--display);background:var(--brand);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dlg-link{display:block;margin:2px 0 8px;padding:6px 0;border:0;background:none;color:var(--ink-3);font:600 13px var(--body);text-decoration:underline;cursor:pointer}
+.rv-list{display:grid;gap:6px;margin:6px 0 12px;max-height:46dvh;overflow:auto}
+.rv-row{display:flex;align-items:center;gap:10px;background:var(--fill);border-radius:12px;padding:9px 11px;cursor:pointer}
+.rv-row input{width:20px;height:20px;accent-color:var(--brand-ink);flex:none;margin:0}
+.rv-row i{font:700 12px/22px var(--mono);font-style:normal;min-width:22px;height:22px;border-radius:11px;text-align:center;background:var(--brand);color:var(--on-brand);flex:none}
+.rv-row span{display:grid;min-width:0}.rv-row b{font:600 14px var(--body);color:var(--ink)}.rv-row small{font:500 12px var(--mono);color:var(--ink-3)}
+.rv-row.fixed{opacity:.7;cursor:default}
+.rv-row:has(input:not(:checked)){opacity:.45}.rv-row:has(input:not(:checked)) b{text-decoration:line-through}
 </style>
 </head>
 <body>
@@ -1082,6 +1106,9 @@ const I18N_EN = {
   'Kaydı sil':'Delete recording', 'Kayda devam':'Keep recording', 'Kaydı bitir':'Finish recording',
   '<p><b>{s}</b> · {s2} · <b><span id="dlgN">{n}</span> durak</b> bulundu.</p>':'<p><b>{s}</b> · {s2} · <b><span id="dlgN">{n}</span> stops</b> found.</p>',
   'Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.':'If you change the rule, stops are recalculated. I guess transport modes from your speed; you can change them in the list.',
+  '<p><b>{s}</b> · {s2}</p>':'<p><b>{s}</b> · {s2}</p>', '<b>{n}</b> durak bulduk.':'We found <b>{n}</b> stops.', 'Durakları gözden geçirmek ister misin?':'Would you like to review the stops?',
+  'Kayda devam et':'Keep recording', 'Hayır':'No', 'Evet, gözden geçir':'Yes, review', 'Durakları gözden geçir':'Review stops', 'Eklediğin durak':'Stop you added',
+  'İstemediğin durakların işaretini kaldır. Başlangıç ve bitiş her zaman kalır; adları ve ulaşım şekillerini sonra listede değiştirebilirsin.':'Untick the stops you don\'t want. Start and finish always stay; you can change names and transport modes in the list later.',
   'Sil':'Delete', 'Kaydet ve rotaya ekle':'Save and add to route', 'Kayıt silinsin mi?':'Delete the recording?', 'Bu iz geri getirilemez.':'This track can\'t be recovered.',
   'Kayıt silindi':'Recording deleted', 'Bu izden rota çıkarılamadı':'Couldn\'t build a route from this track',
   '{n} durak oluşturuldu. Adları ve ulaşım şekillerini kontrol et.':v => `${v.n} ${pl(v.n, 'stop', 'stops')} created. Check their names and transport modes.`,
@@ -1130,7 +1157,7 @@ const I18N_EN = {
   'GPS ile kaydederek başla':'Start by recording with GPS',
   /* ayarlar */
   'Genel':'General', 'Açılış ekranı':'Start screen', 'Son rota':'Last route', 'Kayıt sürüyorsa her zaman takip ekranı açılır':'If a recording is running, the tracking screen always opens',
-  'Otomatik':'Automatic', 'Açık':'Light', 'Koyu':'Dark', 'Panel rengi haritaya uysun':'Panel color follows the map', 'Açık renkli haritada koyu, uyduda açık panel':'Dark panel on light maps, light panel on satellite',
+  'Otomatik':'Automatic', 'Açık':'Light', 'Koyu':'Dark', 'Panel rengi haritaya uysun':'Panel color follows the map', 'Açık renkli haritada koyu, uyduda açık panel':'Dark panel on light maps, light panel on satellite', 'Yalnızca rota ekranında: renkli haritada koyu, uyduda açık panel':'Route screen only: dark panel on colorful maps, light on satellite',
   'Birim':'Units', 'Kilometre':'Kilometers', 'Mil':'Miles', 'Uygulama logosu':'App logo', 'Mavi (ana)':'Blue (main)', 'Mor (Vice City)':'Purple (Vice City)',
   'Ana ekranda, tarayıcı sekmesinde ve “Ana ekrana ekle”de kullanılır':'Used on the home screen, in the browser tab and for “Add to Home Screen”',
   'Rota':'Route', 'Varsayılan ulaşım':'Default transport', 'Yeni eklenen ilk yol bu şekilde başlar':'The first new leg starts with this mode',
@@ -1518,7 +1545,8 @@ function applyAutoUI(){
   const id0 = TILE_SOURCES[tileIdx].id;
   if (BUSY_MAP[id0]) document.documentElement.dataset.busyMap = '1'; else delete document.documentElement.dataset.busyMap;
   if (document.body && document.body.classList.contains('takip')) return;
-  const de = document.documentElement, want = (SET.uiAuto === true && UI_FOR_MAP[TILE_SOURCES[tileIdx].id]) || baseTheme();
+  const de = document.documentElement, bc = document.body && document.body.classList, onMap = !bc || !(bc.contains('v-home') || bc.contains('v-settings')),
+    want = (SET.uiAuto === true && onMap && UI_FOR_MAP[TILE_SOURCES[tileIdx].id]) || baseTheme();
   if (want && want !== baseTheme()) de.dataset.uiMap = '1'; else delete de.dataset.uiMap;
   if ((de.dataset.theme || '') === want) return;
   if (want) de.dataset.theme = want; else delete de.dataset.theme;
@@ -4133,7 +4161,7 @@ function buildFromTrack(pts, {diam = 100, minMs = 5 * 60000, marks = [], noStays
     const durMs = Math.max(0, b.arr - a.dep);
     stops[k].out = {mode:guessMode(seg, durMs), vias:[], free:false, track:simplifyTrack(seg, 6).map(r5), recorded:true, guessed:true, durMs};
   }
-  return {stops, stays};
+  return {stops, stays, src:A.map(a => ({kind:a.kind, lat:a.lat, lng:a.lng, arr:a.arr, dep:a.dep}))};
 }
 function parseGPX(text){
   const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -4176,7 +4204,7 @@ async function nameStops(trip, list){
 function askDialog({title, body = '', buttons, onOpen}){
   return new Promise(res => {
     const w = $('dlg'); w.hidden = false;
-    w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${title}</h3><div class="dlg-b">${body}</div><div class="dlg-a">${buttons.map((b, k) => `<button class="${b.primary ? 'btn-p' : b.danger ? 'btn-d' : b.left ? 'btn-l' : 'btn-s'}" data-k="${k}">${b.label}</button>`).join('')}</div></div>`;
+    w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${title}</h3><div class="dlg-b">${body}</div><div class="dlg-a">${buttons.map((b, k) => b.hide ? '' : `<button class="${b.primary ? 'btn-p' : b.danger ? 'btn-d' : b.left ? 'btn-l' : 'btn-s'}" data-k="${k}">${b.label}</button>`).join('')}</div></div>`;
     const done = v => { w.hidden = true; w.onclick = null; document.removeEventListener('keydown', key, true); res(v); };
     const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); done(null); } };
     document.addEventListener('keydown', key, true);
@@ -4373,10 +4401,6 @@ if (NAT){
   document.addEventListener('visibilitychange', () => { if (REC && REC.natRec && document.visibilityState === 'visible') natDrain(); });
   /* Uygulama öne gelince kilit ekranındaki durumu güncel tut */
   document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'visible') recHud(); });
-  /* Açılış ekranı: sayfa çizilince yumuşakça kapanır (boş beyaz ekran görünmez) */
-  const hideSplash = () => { const SP = natP('SplashScreen'); if (SP) SP.hide({fadeOutDuration:350}).catch(() => {}); };
-  if (document.readyState === 'complete') setTimeout(hideSplash, 250); else addEventListener('load', () => setTimeout(hideSplash, 250));
-  setTimeout(hideSplash, 6000);
 }
 
 /* Kayıt katmanları */
@@ -4384,7 +4408,7 @@ const recLayer = L.layerGroup().addTo(map);
 let recLine = null, recMe = null, recAcc = null, recFollow = true, recTimer = null, recSaveT = null, wakeLock = null, recStaysT = 0;
 const recStore = () => { if (!REC) return; try { localStorage.setItem(REC_KEY, JSON.stringify({id:REC.id, start:REC.start, marks:REC.marks, rule:REC.rule, target:REC.target, tripId:REC.tripId, asked:REC.asked, notify:REC.notify, paused:REC.paused || 0, pausedMs:REC.pausedMs || 0, n:REC.pts.length})); } catch(e){} };
 const recPersist = () => { clearTimeout(recSaveT); recSaveT = setTimeout(() => { if (REC){ IDB.put('track:' + REC.id, REC.pts.slice()).catch(() => {}); recStore(); } }, 1500); };
-async function lockScreen(){ if (!SET.keepAwake) return; try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch(e){ wakeLock = null; } }
+async function lockScreen(){ if (typeof NAT !== 'undefined' && NAT) return; try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch(e){ wakeLock = null; } }
 document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'visible') lockScreen(); });
 const fmtClock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60); };
 function recDwell(){
@@ -4547,23 +4571,40 @@ async function finishTracking(){
     if (r && r.k === 'drop') stopTracking(false);
     return;
   }
-  const skip = REC.asked.filter(a => a.ans === 'skip');
-  const preview = buildFromTrack(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000, marks:REC.marks, skip});
+  let skip = REC.asked.filter(a => a.ans === 'skip'), marks = REC.marks.slice();
+  const rule = {diam:REC.rule.diam, minMs:REC.rule.min * 60000};
+  const preview = buildFromTrack(P, {...rule, marks, skip});
+  const N = preview.stops.length;
+  /* Tek karar: bulunan duraklar gözden geçirilsin mi? (kural ayarları Ayarlar > GPS kaydı'nda) */
   const r = await askDialog({title:'Kaydı bitir',
-    onOpen:w => w.querySelectorAll('select').forEach(x => x.onchange = () => {
-      const f = w.querySelector('[name=diam]'), g = w.querySelector('[name=min]');
-      w.querySelector('#dlgN').textContent = buildFromTrack(P, {diam:+f.value, minMs:+g.value * 60000, marks:REC.marks, skip}).stops.length;
-    }),
-    body:`${tt('<p><b>{s}</b> · {s2} · <b><span id="dlgN">{n}</span> durak</b> bulundu.</p>', {s:fmtKm(REC.dist) + ' ' + UL(), s2:fmtClock(P[P.length - 1][2] - P[0][2]), n:preview.stops.length})}${ruleFields()}<p class="hint">Kuralı değiştirirsen duraklar yeniden hesaplanır. Ulaşım şekillerini hıza göre tahmin ederim; listede değiştirebilirsin.</p>`,
-    buttons:[{label:'Sil', value:'drop', danger:true}, {label:'Kayda devam', value:'go'}, {label:'Kaydet ve rotaya ekle', value:'make', primary:true}]});
+    body:`${tt('<p><b>{s}</b> · {s2}</p>', {s:fmtKm(REC.dist) + ' ' + UL(), s2:fmtClock(P[P.length - 1][2] - P[0][2])})}<p class="fin-n">${tt('<b>{n}</b> durak bulduk.', {n:N})}</p><p>Durakları gözden geçirmek ister misin?</p><button type="button" class="dlg-link" data-k="0">Kayda devam et</button>`,
+    buttons:[{label:'Kayda devam', value:'go', hide:true}, {label:'Sil', value:'drop', danger:true}, {label:'Hayır', value:'make'}, {label:'Evet, gözden geçir', value:'review', primary:true}]});
   if (!r || r.k === 'go') return;
   if (r.k === 'drop'){
     const c = await askDialog({title:'Kayıt silinsin mi?', body:'<p>Bu iz geri getirilemez.</p>', buttons:[{label:'Vazgeç', value:'no'}, {label:'Sil', value:'yes', danger:true}]});
     if (c && c.k === 'yes'){ stopTracking(false); toast('Kayıt silindi'); }
     return;
   }
-  takeRule(r.form);
-  const target = REC.target, tripId = REC.tripId, marks = REC.marks, pts = P.slice();
+  if (r.k === 'review'){
+    const hm = t => new Date(t).toLocaleTimeString(loc(), {hour:'2-digit', minute:'2-digit'});
+    const rows = preview.stops.map((st, k) => {
+      const a = preview.src[k] || {}, fixed = k === 0 || k === N - 1;
+      const what = k === 0 ? tt('Başlangıç') : k === N - 1 && a.kind === 'end' ? tt('Bitiş') : a.kind === 'mark' ? tt('Eklediğin durak') : tt('Durak {n}', {n:k + 1});
+      const when = a.dep - a.arr >= 60000 ? `${hm(a.arr)}–${hm(a.dep)} · ${fmtMin(Math.round((a.dep - a.arr) / 60000))}` : hm(a.arr);
+      return `<label class="rv-row${fixed ? ' fixed' : ''}"><input type="checkbox" name="k${k}" checked ${fixed ? 'disabled' : ''}><i>${k + 1}</i><span><b>${esc(what)}</b><small>${when}</small></span></label>`;
+    }).join('');
+    const v = await askDialog({title:'Durakları gözden geçir',
+      body:`<p>İstemediğin durakların işaretini kaldır. Başlangıç ve bitiş her zaman kalır; adları ve ulaşım şekillerini sonra listede değiştirebilirsin.</p><div class="rv-list">${rows}</div>`,
+      buttons:[{label:'Geri', value:'back', left:true}, {label:'Kaydet ve rotaya ekle', value:'make', primary:true}]});
+    if (!v || v.k !== 'make') return finishTracking();
+    preview.src.forEach((a, k) => {
+      if (k === 0 || k === N - 1 || v.form['k' + k] !== false) return;
+      if (a.kind === 'mark') marks = marks.filter(m => !(hav([m.lat, m.lng], [a.lat, a.lng]) < 3 && Math.abs((m.t || a.arr) - a.arr) < 120000));
+      else skip = skip.concat({lat:a.lat, lng:a.lng, t0:a.arr, ans:'skip'});
+    });
+  }
+  takeRule({diam:REC.rule.diam, min:REC.rule.min});
+  const target = REC.target, tripId = REC.tripId, pts = P.slice();
   stopTracking(false);
   applyTrack(pts, {marks, skip, target, tripId, title:tt('Kayıt · {s}', {s:new Date(pts[0][2]).toLocaleDateString(loc(), {day:'numeric', month:'long'})})});
 }
@@ -5036,6 +5077,7 @@ function setView(v){
   const prev = VIEW; VIEW = v;
   document.body.classList.toggle('v-home', v === 'home');
   document.body.classList.toggle('v-settings', v === 'settings');
+  applyAutoUI();   /* panel rengi haritaya uysun yalnızca rota ekranında; ana ekran ve ayarlar temayı izler */
   if (v === 'home'){ renderHome(); setDrop(false); }
   if (v === 'settings') renderSettings();
   if (v !== 'settings') setTakipUI(v === 'takip');
@@ -5048,7 +5090,6 @@ addEventListener('popstate', e => { if (!MOB) return; closeSheet(); setView((e.s
 /* ---- tam ekran takip: kayıt kutusu büyüyüp ekranı kaplar, harita koyu sadeye geçer ---- */
 let tkSaved = null;
 function tkMapDark(on){
-  if (SET.trackMap !== 'dark' && !tkSaved) return;
   const de = document.documentElement;
   if (on && !tkSaved){
     tkSaved = {theme:de.dataset.theme, tile:tileIdx};
@@ -5308,6 +5349,7 @@ function applyLogo(now){
   const L0 = LOGOS[SET.logo] || LOGOS.mavi;
   const swap = (el, src) => { if (!el || el.getAttribute('src') === src) return; if (now){ el.src = src; return; } el.style.opacity = '0'; setTimeout(() => { el.src = src; el.style.opacity = ''; }, 160); };
   swap($('hmBrand'), L0.mark); document.querySelectorAll('.sp-logo').forEach(el => swap(el, L0.mark));
+  document.documentElement.dataset.logo = LOGOS[SET.logo] ? SET.logo : 'mavi';
   if ($('favIc')) $('favIc').href = L0.fav; if ($('touchIc')) $('touchIc').href = L0.touch;
 }
 applyLogo(true);
@@ -5334,7 +5376,7 @@ function renderSettings(){
       pick('lang', 'Dil', LANG, [['tr', 'Türkçe'], ['en', 'English']], 'Uygulamanın dili'),
       pick('open', 'Açılış ekranı', SET.open, [['home', 'Ana ekran'], ['last', 'Son rota']], 'Kayıt sürüyorsa her zaman takip ekranı açılır'),
       pick('theme', 'Tema', themeVal(), [['auto', 'Otomatik'], ['light', 'Açık'], ['dark', 'Koyu']]),
-      tog('uiAuto', 'Panel rengi haritaya uysun', SET.uiAuto === true, 'Açık renkli haritada koyu, uyduda açık panel'),
+      tog('uiAuto', 'Panel rengi haritaya uysun', SET.uiAuto === true, 'Yalnızca rota ekranında: renkli haritada koyu, uyduda açık panel'),
       pick('unit', 'Birim', SET.unit, [['km', 'Kilometre'], ['mi', 'Mil']]),
       pick('logo', 'Uygulama logosu', SET.logo, [['mavi', 'Mavi (ana)'], ['mor', 'Mor (Vice City)']], 'Ana ekranda, tarayıcı sekmesinde ve “Ana ekrana ekle”de kullanılır')]),
     grp('Rota', [
@@ -5342,9 +5384,7 @@ function renderSettings(){
     grp('GPS kaydı', [
       pick('diam', 'Durak çapı', recRule.diam, [[50, '50 m'], [100, '100 m'], [200, '200 m']]),
       pick('min', 'En az bekleme', recRule.min, [[3, '3 dk'], [5, '5 dk'], [10, '10 dk (önerilen)'], [15, '15 dk']], 'Bu kadar kalınan yer durak olur'),
-      tog('notify', 'Durak bildirimi', localStorage.getItem('routan-rec-notify') !== '0', '“Burayı durak olarak ekle?” sorusu'),
-      tog('keepAwake', 'Ekranı açık tut', SET.keepAwake, 'Kilitlenince iPhone konumu durdurur'),
-      pick('trackMap', 'Kayıt sırasında harita', SET.trackMap, [['dark', 'Koyu sade harita'], ['same', 'Rota ekranındaki harita']], 'GPS kaydı tam ekrandayken')]),
+      tog('notify', 'Durak bildirimi', localStorage.getItem('routan-rec-notify') !== '0', '“Burayı durak olarak ekle?” sorusu')]),
     grp('Video ve animasyon', [
       pick('vq', 'Video kalitesi', vxPrefs.q, Object.entries(VX_Q).map(([v, Q]) => [v, Q.ad])),
       pick('vr', 'Video kadrajı', vxPrefs.r, Object.entries(VX_R).map(([v, R0]) => [v, R0.ad])),
@@ -5375,7 +5415,7 @@ applyAnimSet();
 $('spBody').addEventListener('change', e => {
   const x = e.target, id = x.dataset.set; if (!id) return;
   const v = x.type === 'checkbox' ? x.checked : x.value;
-  if (id === 'open' || id === 'trackMap' || id === 'defMode'){ SET[id] = v; saveSet(); }
+  if (id === 'open' || id === 'defMode'){ SET[id] = v; saveSet(); }
   if (id === 'uiAuto'){ SET.uiAuto = v; saveSet(); applyAutoUI(); }
   if (id === 'logo'){ SET.logo = v; saveSet(); applyLogo(); }
   if (id === 'unit'){ SET.unit = v; saveSet(); syncUnits(); renderAll(); }
@@ -5389,7 +5429,6 @@ $('spBody').addEventListener('change', e => {
   if (id === 'tile'){ const t = $('tileSel'); if (t){ t.value = v; t.dispatchEvent(new Event('change', {bubbles:true})); } }
   if (id === 'diam' || id === 'min') takeRule({diam:id === 'diam' ? v : recRule.diam, min:id === 'min' ? v : recRule.min});
   if (id === 'notify') try { localStorage.setItem('routan-rec-notify', v ? '1' : '0'); if (NAT){ if (v) natNotifyPerm(); if (REC){ REC.notify = !!v; if (v) recNoteStatus(); else recNoteClose(); } } else if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch(err){}
-  if (id === 'keepAwake'){ SET.keepAwake = v; saveSet(); if (REC && v) lockScreen(); }
   if (id === 'vq' || id === 'vr' || id === 'vfps'){
     vxPrefs = {...vxPrefs, [id === 'vq' ? 'q' : id === 'vr' ? 'r' : 'fps']:id === 'vfps' ? +v : v};
     try { localStorage.setItem('routan-export', JSON.stringify(vxPrefs)); } catch(err){}

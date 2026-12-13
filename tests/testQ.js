@@ -56,7 +56,7 @@ const fs = require('fs'), path = require('path');
   ok('Harita stili seçicisi üst çubukta (sayfada, harita köşesinde değil)', !!A.$('tileSel') && A.$('tileSel').closest('.mapctl').parentElement === d.body);
   ok('Ayarlarda harita stili satırı yok', !A.$('spBody').querySelector('select[data-set="tile"]'));
   const tm = A.$('spBody').querySelector('select[data-set="trackMap"]');
-  ok('Kayıt haritası ayarı GPS kaydı grubunda', !!tm && /Kayıt sırasında harita/.test(tm.closest('.sp-row').textContent));
+  ok('Eskimiş ayarlar yok (kayıtta harita, ekranı açık tut)', !tm && !A.$('spBody').querySelector('[data-set="keepAwake"]'));
   ok('Harita stili ana ekranda/ayarlarda gizli, rota ekranında görünür', /body\.v-home \.mapctl,body\.takip \.mapctl[^{]*\{opacity:0;pointer-events:none\}/.test(html));
 
   /* renkli harita / uydu: cam paneller koyulaşır */

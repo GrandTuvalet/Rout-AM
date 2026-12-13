@@ -68,7 +68,7 @@ function capMock(w, log){
     await sleep(700);
     const tag = `(${lang}) `;
     ok(tag + 'Native sınıfı eklendi', w.document.documentElement.classList.contains('native'));
-    ok(tag + 'Açılış ekranı sayfa yüklenince kapanır', log.some(l => l[0] === 'splashHide'));
+    ok(tag + 'Açılış ekranı yok (logo/mavi flaş gösterilmez)', !log.some(l => l[0] === 'splashHide') && !/SplashScreen/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')));
     const types = (log.find(l => l[0] === 'types') || [])[1] || [];
     const run = types.find(t => t.id === 'REC_RUN');
     ok(tag + 'Kilit ekranı düğmeleri: Duraklat, Durak ekle, Durdur', run && run.actions.map(a => a.id).join() === 'pause,mark,stop');
@@ -111,6 +111,9 @@ function capMock(w, log){
     [...$('dlg').querySelectorAll('button')].find(b => /Kayda devam|Keep recording/.test(b.textContent)).click(); await sleep(60);
     ok(tag + '"Kayda devam" seçilince kayıt sürer', !$('recHud').classList.contains('paused'));
     M.act('stop'); await sleep(80);
+    $('dlg').querySelector('.btn-p').click(); await sleep(60);
+    { const rows = $('dlg').querySelectorAll('.rv-row');
+      ok(tag + '"Evet, gözden geçir" bulunan durakları listeler (başlangıç/bitiş sabit)', rows.length >= 2 && rows[0].querySelector('input').disabled && rows[rows.length - 1].querySelector('input').disabled && /gözden geçir|Review stops/i.test($('dlg').textContent), rows.length + ''); }
     $('dlg').querySelector('.btn-p').click(); await sleep(150);
     ok(tag + 'Bitirince GPS izleyicisi kapanır ve bildirimler kalkar', log.some(l => l[0] === 'removeWatcher' && l[1] === 'w1') && log.some(l => l[0] === 'cancel' && l[1].includes(7001)));
     if (lang === 'tr'){
@@ -168,7 +171,7 @@ function capMock(w, log){
     RRq.events.push({type:'stop', t:Date.now()});
     chg(); await sleep(120);
     ok('Kart: "Durdur" bitirme sorusunu açar', !$('dlg').hidden && /Kaydı bitir|Finish recording/.test($('dlg').textContent));
-    $('dlg').querySelector('.btn-p').click(); await sleep(150);
+    [...$('dlg').querySelectorAll('button')].find(b => /^(Hayır|No)$/.test(b.textContent)).click(); await sleep(150);
     ok('Kart: kayıt bitince iOS kaydedici durur', log.some(l => l[0] === 'rrStop'));
     ok('Konsol hatası yok (kart)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
