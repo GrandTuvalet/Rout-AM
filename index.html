@@ -2000,10 +2000,10 @@ function camPad(){
 function camStep(dt, pos, zd){
   const a = anim, P = map.project(L.latLng(pos), 0);
   /* Zoom serbest: kullanıcının yakınlığı korunur, kamera yine takip eder; elle kaydırınca takip bekler */
-  if (a.freeZoom){ if (a.userPan || a.zooming || map._animatingZoom) return; zd = map.getZoom(); if (a.cam) a.cam.z = zd; }
+  if (a.freeZoom){ if (a.userPan || a.zooming || map._animatingZoom) return; if (a.uz == null) a.uz = a.cam ? a.cam.z : map.getZoom(); zd = a.uz; }
   if (!a.cam) a.cam = {z:zd, p:P};
   else camFollow(a.cam, dt, P, zd);
-  centerOn(map.unproject(a.cam.p, 0), a.cam.z);
+  a.selfMove = true; centerOn(map.unproject(a.cam.p, 0), a.cam.z); a.selfMove = false;
 }
 function camSettled(pos, z){
   const c = anim.cam; if (!c) return true;
@@ -2290,15 +2290,28 @@ function zoomUI(){
   $('zoomLbl').textContent = panned ? 'Takibe dön' : free ? 'Zoom serbest' : 'Zoom kilitli';
   b.title = panned ? 'Kamera tekrar hareket eden simgeyi takip etsin' : free ? 'Kamera yakınlığı yine kendisi seçsin' : 'Yakınlaştırmayı aç: parmakla ya da tekerlekle yakınlaştır, kamera takip etmeye devam eder';
 }
+/* Kamerayı ekranda şu an görünen yerden başlat: takibe dönüş ve kilit değişimi atlamadan, süzülerek olur */
+function camFromView(){
+  if (!anim) return;
+  const z = map.getZoom(), off = visOffset(), c = map.project(map.getCenter(), z).add(L.point(off[0], off[1]));
+  anim.cam = {z, p:map.project(map.unproject(c, z), 0)};
+}
 $('zoomBtn').onclick = () => {
   if (!anim) return;
-  if (anim.freeZoom && anim.userPan){ anim.userPan = false; anim.cam = null; }
-  else { anim.freeZoom = !anim.freeZoom; anim.userPan = false; if (!anim.freeZoom) anim.cam = null; }
+  if (anim.freeZoom && anim.userPan){ anim.userPan = false; camFromView(); anim.uz = anim.cam.z; }
+  else { anim.freeZoom = !anim.freeZoom; anim.userPan = false; camFromView(); anim.uz = anim.cam.z; }
   zoomUI();
   toast(anim.freeZoom ? (anim.userPan ? '' : 'Zoom serbest: yakınlaştır ya da uzaklaştır, kamera takip etmeye devam eder. Haritayı kaydırırsan takip bekler.') : 'Zoom kilitli: kamera yakınlığı kendisi ayarlar');
 };
-map.on('zoomstart', () => { if (anim) anim.zooming = true; });
-map.on('zoomend', () => { if (anim) anim.zooming = false; });
+map.on('zoomstart', () => { if (anim && !anim.selfMove) anim.zooming = true; });
+map.on('zoomend', () => { if (!anim || anim.selfMove) return; anim.zooming = false; if (anim.freeZoom){ anim.uz = map.getZoom(); camFromView(); } });
+/* Zoom serbestken fare tekerleği/izleme dörtgeni: kademeli değil, kamera hedef yakınlığa süzülür */
+$('frame').addEventListener('wheel', e => {
+  if (!anim || !anim.freeZoom || !e.target.closest('#map')) return;
+  e.preventDefault(); e.stopPropagation();
+  const k = e.deltaMode === 1 ? 0.05 : e.deltaMode === 2 ? 1 : 0.0022;
+  anim.uz = Math.max(3, Math.min(19, (anim.uz != null ? anim.uz : map.getZoom()) - e.deltaY * k));
+}, {capture:true, passive:false});
 map.on('dragstart', () => { if (anim && anim.freeZoom){ anim.userPan = true; zoomUI(); } });
 document.querySelector('.player .track').addEventListener('click', e => {
   if (!anim || rec) return;
