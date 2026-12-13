@@ -8,7 +8,7 @@ const store = () => JSON.stringify({current:'tB', trips:[
   {v:4, id:'tR', title:'Roma', stops:[{id:'r1', name:'Colosseo', lat:41.89, lng:12.49, note:'', media:[]}]}]});
 /* Türkçe kalmış metni yakala: Türkçe harfler ya da sık Türkçe kelimeler */
 const TR_RX = /[çğıöşüÇĞİÖŞÜ]|\b(ve|ya da|için|durak|durağı|rota|rotan|gezi|bir|bu|ekle|sil|kayıt|harita|haritada|konum|yol|dk|sn|adım|sade|renkli|yeni|tamam|kapat|aç|devam|geri|bitti|yaklaşık|sırada|son)\b/i;
-const ALLOW = /^(Rotam|ROTAM|Türkçe|English|Bologna|Roma|Piazza Maggiore|Due Torri|San Luca|Colosseo|Traghetto|Vaporetto|OpenStreetMap)$/;
+const ALLOW = /^(RoutAN|ROUTAN|Türkçe|English|Bologna|Roma|Piazza Maggiore|Due Torri|San Luca|Colosseo|Traghetto|Vaporetto|OpenStreetMap)$/;
 function leftovers(d){
   const out = new Set();
   const w = d.createTreeWalker(d.body, 4); let n;
@@ -34,7 +34,7 @@ function leftovers(d){
     ok('Türkçe olmayan cihazda İngilizce açılır', d.documentElement.lang === 'en' && $('hmNew').querySelector('b').textContent === 'New route', $('hmNew').textContent);
   }
   {
-    const {d, $} = boot({mobile:true, store:store(), lang:'en-US', pre:w => w.localStorage.setItem('rotam-lang', 'tr')}); await sleep(500);
+    const {d, $} = boot({mobile:true, store:store(), lang:'en-US', pre:w => w.localStorage.setItem('routan-lang', 'tr')}); await sleep(500);
     ok('Kaydedilen dil cihaz dilinden önce gelir', d.documentElement.lang === 'tr' && $('hmNew').querySelector('b').textContent === 'Yeni rota');
   }
   // ---- İngilizce: tüm ekranlar ----
@@ -63,7 +63,7 @@ function leftovers(d){
     $('playBtn').click(); await sleep(400); scan();
     ok(tag + ' Animasyon yazıları İngilizce', !$('caption').hidden && !TR_RX.test($('caption').textContent.replace(/Piazza Maggiore|Due Torri/g, '')), $('caption').textContent);
     $('stopBtn').click(); await sleep(60);
-    w.__rotam.tt && ok(tag + ' tt(): çoğul ve şablon', w.__rotam.tt('{n} durak', {n:1}) === '1 stop' && w.__rotam.tt('{n} durak', {n:3}) === '3 stops' && w.__rotam.tt('Burada 5 dk · durak sayıldı') === 'Here for 5 min · counted as a stop');
+    w.__routan.tt && ok(tag + ' tt(): çoğul ve şablon', w.__routan.tt('{n} durak', {n:1}) === '1 stop' && w.__routan.tt('{n} durak', {n:3}) === '3 stops' && w.__routan.tt('Burada 5 dk · durak sayıldı') === 'Here for 5 min · counted as a stop');
     // ayarlar
     w.history.pushState && $('homeBtn').click(); await sleep(80);
     $('hmSet').click(); await sleep(60); scan();
@@ -72,10 +72,10 @@ function leftovers(d){
     ok(tag + ' Ayarlarda dil seçimi var', !!langSel && langSel.value === 'en');
     ok(tag + ' İngilizcede Türkçe metin kalmadı', all.size === 0, [...all].slice(0, 12).join(' | '));
     // Türkçeye geç, sonra geri
-    let fired = null; w.addEventListener('rotam-lang', e => fired = e.detail);
+    let fired = null; w.addEventListener('routan-lang', e => fired = e.detail);
     langSel.value = 'tr'; langSel.dispatchEvent(new w.Event('change', {bubbles:true})); await sleep(60);
     ok(tag + ' Ayarlardan Türkçeye geçer (yenilemeden)', d.documentElement.lang === 'tr' && /Genel/.test($('spBody').textContent) && $('hmNew').querySelector('b').textContent === 'Yeni rota' && $('q').placeholder === 'Durak ekle: yer, adres, kafe' && fired === 'tr', $('hmNew').textContent);
-    ok(tag + ' Dil saklanır', w.localStorage.getItem('rotam-lang') === 'tr');
+    ok(tag + ' Dil saklanır', w.localStorage.getItem('routan-lang') === 'tr');
     ok(tag + ' Panel Türkçeye döner', /adım/.test($('panel').textContent) && /Haritada planla ya da GPS ile kaydet/.test($('home').textContent));
     const l2 = $('spBody').querySelector('[data-set="lang"]'); l2.value = 'en'; l2.dispatchEvent(new w.Event('change', {bubbles:true})); await sleep(60);
     ok(tag + ' Tekrar İngilizceye geçer', d.documentElement.lang === 'en' && /General/.test($('spBody').textContent) && $('q').placeholder === 'Add a stop: place, address, café' && leftovers(d).length === 0, leftovers(d).slice(0, 5).join(' | '));
@@ -86,7 +86,7 @@ function leftovers(d){
     let cb = null; const geo = {watchPosition:f => { cb = f; return 1; }, clearWatch(){}, getCurrentPosition(){}};
     const {d, w, $, errs} = boot({store:store(), lang:'en-US', geo, pre:w => Object.defineProperty(w, 'isSecureContext', {value:true})}); await sleep(500);
     $('sampleBtn').click(); await sleep(80);
-    const titles = JSON.parse(w.localStorage.getItem('rotam-trips-v1')).trips.map(t => t.title);
+    const titles = JSON.parse(w.localStorage.getItem('routan-trips-v1')).trips.map(t => t.title);
     ok('Örnek gezi İngilizce oluşur', $('tripTitle').value === 'Venice, October 12' && /Off the bus/.test(JSON.stringify(titles) + d.querySelector('.st-note').value), $('tripTitle').value);
     $('trackBtn').click(); await sleep(80);
     ok('Takip penceresi İngilizce', /Track me/.test($('dlg').textContent) && /Stop radius/.test($('dlg').textContent) && leftovers(d).length === 0, leftovers(d).slice(0, 6).join(' | ') || $('dlg').textContent.slice(0, 200));

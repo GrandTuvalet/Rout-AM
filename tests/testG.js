@@ -41,7 +41,7 @@ const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML
   const run = async (opt, q, fps = 30) => {
     const b = boot({pre:fakes(opt)}); await sleep(700);
     const r = b.$('dur'); r.value = 6; r.dispatchEvent(new b.w.Event('input', {bubbles:true}));
-    const out = await b.w.__rotam.exportVideo({q, r:'r916', fps});
+    const out = await b.w.__routan.exportVideo({q, r:'r916', fps});
     return {...b, out, L:b.w.__vx};
   };
 
@@ -78,14 +78,14 @@ const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML
   }
   {
     const b = boot({pre:fakes({ua:IPHONE})}); await sleep(700);
-    const o2 = await b.w.__rotam.exportVideo({q:'720', r:'r916', fps:30, noHevc:true});
+    const o2 = await b.w.__routan.exportVideo({q:'720', r:'r916', fps:30, noHevc:true});
     ok('noHevc: H.264 zorlanır', o2.codec === 'H.264' && b.w.__vx.cfg.codec.startsWith('avc1'), b.w.__vx.cfg.codec);
   }
   /* 5) H.265 yarıda hata verirse H.264 ile baştan */
   {
     const pre = w => { fakes({ua:IPHONE})(w); const E = w.VideoEncoder; w.VideoEncoder = class extends E { encode(f, o){ if (this.__c && this.__c.codec.startsWith('hvc1') && w.__vx.frames > 20) throw new Error('enc fail'); super.encode(f, o); } configure(c){ this.__c = c; super.configure(c); } }; };
     const b = boot({pre}); await sleep(700);
-    const o3 = await b.w.__rotam.exportVideo({q:'1080', r:'r916', fps:30});
+    const o3 = await b.w.__routan.exportVideo({q:'1080', r:'r916', fps:30});
     ok('H.265 hatası: H.264 ile yeniden üretildi', o3.codec === 'H.264' && b.w.__vx.cfg.codec.startsWith('avc1'), o3.codec);
   }
   /* 6) Tahmini boyut: iPhone'da daha küçük */

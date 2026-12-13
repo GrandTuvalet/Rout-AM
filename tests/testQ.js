@@ -27,7 +27,7 @@ const fs = require('fs'), path = require('path');
   [...m.querySelectorAll('.cso')].find(b => b.textContent.trim() === 'Mil').click();
   await sleep(300);
   ok('Seçim değeri günceller ve change olayı gelir', us.value === 'mi' && changed === 1);
-  ok('Seçim kaydedilir', JSON.parse(w.localStorage.getItem('rotam-settings')).unit === 'mi');
+  ok('Seçim kaydedilir', JSON.parse(w.localStorage.getItem('routan-settings')).unit === 'mi');
   ok('Seçimden sonra menü kapanır ve DOMdan kalkar', !d.querySelector('.csm'));
 
   const ts = A.$('spBody').querySelector('select[data-set="theme"]');
@@ -66,26 +66,26 @@ const fs = require('fs'), path = require('path');
     ok('Sade haritada normal cam', !d.documentElement.dataset.busyMap); }
 
   /* arşivlenen stiller: listede yok, kodda duruyor; eski seçim en yakın stile taşınır */
-  ok('Arşivlenen stiller kodda duruyor', ['sade', 'renk', 'osm', 'topo'].every(id => A.w.__rotam.TILE_SOURCES.some(t => t.id === id && t.arch)));
-  { const T = boot({pre:w => w.localStorage.setItem('rotam-tiles2', 'topo')}); await sleep(500);
-    ok('Kayıtlı Topografik seçimi Renkli (vektör) olarak açılır', T.$('tileSel').value === 'vrenk' && T.w.localStorage.getItem('rotam-tiles2') === 'vrenk', T.$('tileSel').value);
+  ok('Arşivlenen stiller kodda duruyor', ['sade', 'renk', 'osm', 'topo'].every(id => A.w.__routan.TILE_SOURCES.some(t => t.id === id && t.arch)));
+  { const T = boot({pre:w => w.localStorage.setItem('routan-tiles2', 'topo')}); await sleep(500);
+    ok('Kayıtlı Topografik seçimi Renkli (vektör) olarak açılır', T.$('tileSel').value === 'vrenk' && T.w.localStorage.getItem('routan-tiles2') === 'vrenk', T.$('tileSel').value);
     ok('Konsol hatası yok (arşiv)', T.errs.length === 0, T.errs.slice(0, 2).join(' | ').slice(0, 300)); }
 
   /* Venedik örneği: karışık ulaşım; eski dokunulmamış örnek yükseltilir, elle değiştirilen geziye dokunulmaz */
-  const X = A.w.__rotam;
+  const X = A.w.__routan;
   const VEN = ['Tronchetto','San Giorgio Maggiore','San Zaccaria','Arsenale','Libreria Acqua Alta','Palazzo Bembo','Campo Santo Stefano','Santa Maria della Salute','Zattere','Ponte degli Scalzi','Piazzale Roma','Tronchetto'];
   const oldTrip = (id, modes) => ({v:4, id, title:'Venedik, 12 Ekim', stops:VEN.map((n, i) => ({id:id + i, name:n, lat:45.43 + i * .001, lng:12.33, note:'', media:[], out:i < 11 ? {mode:modes[i], vias:[], free:false} : undefined}))});
   const oldModes = VEN.slice(1).map((_, i) => i < 2 ? 'vaporetto' : 'walk');
   const mine = oldModes.slice(); mine[3] = 'bike';
   const store = JSON.stringify({current:'o1', trips:[oldTrip('o1', oldModes), oldTrip('o2', mine)]});
   const B = boot({store}); await sleep(700);
-  await sleep(800); const db = () => JSON.parse(B.w.localStorage.getItem('rotam-trips-v1'));
+  await sleep(800); const db = () => JSON.parse(B.w.localStorage.getItem('routan-trips-v1'));
   const tr = id => db().trips.find(t => t.id === id);
   const ms = t => t.stops.slice(0, 11).map(s => s.out.mode);
   ok('Eski dokunulmamış Venedik örneği karışık ulaşıma yükselir', ms(tr('o1')).includes('gondola') && ms(tr('o1')).includes('traghetto') && ms(tr('o1')).includes('cable') && ms(tr('o1'))[0] === 'vaporetto', ms(tr('o1')).join(','));
   ok('Kullanıcının değiştirdiği geziye dokunulmaz', ms(tr('o2')).join() === mine.join(), ms(tr('o2')).join(','));
-  const C = boot({store:B.w.localStorage.getItem('rotam-trips-v1')}); await sleep(700);
-  await sleep(800); const mc = JSON.parse(C.w.localStorage.getItem('rotam-trips-v1')).trips.map(t => t.stops.slice(0, 11).map(s => s.out.mode).join());
+  const C = boot({store:B.w.localStorage.getItem('routan-trips-v1')}); await sleep(700);
+  await sleep(800); const mc = JSON.parse(C.w.localStorage.getItem('routan-trips-v1')).trips.map(t => t.stops.slice(0, 11).map(s => s.out.mode).join());
   ok('Yeniden açılışta ulaşım şekilleri aynen kalır (yürüyüşe dönmez)', mc[0] === ms(tr('o1')).join() && mc[1] === mine.join());
   ok('Konsol hatası yok (örnek)', B.errs.length === 0 && C.errs.length === 0, B.errs.concat(C.errs).slice(0, 2).join(' | ').slice(0, 300));
 

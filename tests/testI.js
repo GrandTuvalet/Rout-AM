@@ -21,7 +21,7 @@ function fakes({qp = true, ua = ''} = {}){
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1';
 (async () => {
   const R = []; const ok = (n, c, i = '') => R.push([c ? 'PASS' : 'FAIL', n, i]);
-  const run = async (opt, o) => { const b = boot({pre:fakes(opt)}); await sleep(700); const r = b.$('dur'); r.value = 6; r.dispatchEvent(new b.w.Event('input', {bubbles:true})); const out = await b.w.__rotam.exportVideo(o); return {...b, out, L:b.w.__vx}; };
+  const run = async (opt, o) => { const b = boot({pre:fakes(opt)}); await sleep(700); const r = b.$('dur'); r.value = 6; r.dispatchEvent(new b.w.Event('input', {bubbles:true})); const out = await b.w.__routan.exportVideo(o); return {...b, out, L:b.w.__vx}; };
   {
     const {out, L, errs} = await run({}, {q:'1080', r:'r916', fps:30, hq:true});
     ok('Maksimum kalite: önce sabit kalite (quantizer)', L.cfg.bitrateMode === 'quantizer' && out.brMode === 'quantizer');

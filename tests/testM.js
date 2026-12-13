@@ -6,7 +6,7 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
 (async () => {
   const R = []; const ok = (n, c, i = '') => R.push([c ? 'PASS' : 'FAIL', n, i]);
   const {d, w, $, errs} = boot({mobile:true, store:store()}); await sleep(600);
-  const X = w.__rotam;
+  const X = w.__routan;
   /* düz bir uçuş yolu: 100 nokta, küçük kıvrımlarla (kamera / örnekleme gürültüsü) */
   const g = [], cum = [0];
   for (let k = 0; k <= 100; k++){ g.push([44.49 - k * 0.026 + (k % 2 ? 0.0004 : -0.0004), 11.34 + k * 0.0115]); if (k) cum.push(cum[k - 1] + 3000); }
@@ -28,11 +28,11 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
   ok('Uyduda panel açık', d.documentElement.dataset.theme === 'light');
   tile('vsade'); await sleep(30);
   ok('Sade haritada seçili tema (otomatik)', !d.documentElement.dataset.theme);
-  ok('Tema tercihi değişmedi', !w.localStorage.getItem('rotam-theme'));
+  ok('Tema tercihi değişmedi', !w.localStorage.getItem('routan-theme'));
   $('hmSet').click(); await sleep(30);
   const u = $('spBody').querySelector('[data-set="uiAuto"]'); u.checked = false; u.dispatchEvent(new w.Event('change', {bubbles:true})); await sleep(20);
   tile('vrenk'); await sleep(30);
-  ok('Ayar kapalıyken panel haritaya uymaz', !d.documentElement.dataset.theme && JSON.parse(w.localStorage.getItem('rotam-settings')).uiAuto === false);
+  ok('Ayar kapalıyken panel haritaya uymaz', !d.documentElement.dataset.theme && JSON.parse(w.localStorage.getItem('routan-settings')).uiAuto === false);
   ok('Konsol hatası yok', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
   const bad = R.filter(r => r[0] === 'FAIL').length;

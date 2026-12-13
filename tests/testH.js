@@ -69,7 +69,7 @@ function fakes(){
   /* 1) Vektör harita varsayılan; Leaflet'e MapLibre katmanı eklenir */
   {
     const b = boot({pre:fakes()}); await sleep(600);
-    const {w, $, d, errs} = b, G = w.__gl, R0 = w.__rotam;
+    const {w, $, d, errs} = b, G = w.__gl, R0 = w.__routan;
     ok('Varsayılan kaynak vektör (Sade)', R0.mapSrc().id === 'vsade', R0.mapSrc().id);
     const lay = G.layers[G.layers.length - 1];
     ok('Leaflet haritasında MapLibre katmanı', lay && lay._gl && !lay._gl.removed);
@@ -117,15 +117,15 @@ function fakes(){
     ok('Uyduda karo harita', R0.mapSrc().id === 'sat' && d.getElementById('map').dataset.look === 'sat' && !!d.querySelector('.leaflet-tile-pane img, .leaflet-tile-container'));
     const n2 = G.maps.length; const out2 = await R0.exportVideo({q:'720', r:'r916', fps:30});
     ok('Uydu videosunda MapLibre açılmadı', G.maps.slice(n2).every(m => !m.o.preserveDrawingBuffer) && out2.frames > 30);
-    ok('Seçim kaydedildi (rotam-tiles2)', w.localStorage.getItem('rotam-tiles2') === 'sat');
+    ok('Seçim kaydedildi (routan-tiles2)', w.localStorage.getItem('routan-tiles2') === 'sat');
   }
   /* 5) MapLibre yüklenemezse: yedek karo harita, video yine çalışır */
   {
     const b = boot({pre:w => { fakes()(w); delete w.maplibregl; }}); await sleep(600);
     const {w, $, errs} = b;
-    ok('Kütüphane yoksa yedek karo (Sade)', w.__rotam.mapSrc().id === 'sade', w.__rotam.mapSrc().id);
+    ok('Kütüphane yoksa yedek karo (Sade)', w.__routan.mapSrc().id === 'sade', w.__routan.mapSrc().id);
     const r = $('dur'); r.value = 6; r.dispatchEvent(new w.Event('input', {bubbles:true}));
-    const out = await w.__rotam.exportVideo({q:'720', r:'r916', fps:30});
+    const out = await w.__routan.exportVideo({q:'720', r:'r916', fps:30});
     ok('Yedekle video üretildi', out && out.frames > 30);
     ok('Konsol hatası yok (yedek)', !errs.length, errs.join(' | '));
   }
