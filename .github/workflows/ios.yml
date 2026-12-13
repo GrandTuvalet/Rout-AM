@@ -23,17 +23,16 @@ jobs:
       run:
         working-directory: native
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: 22
 
-      - name: Xcode seç (en yeni 27.x)
+      - name: Xcode seç (en yeni)
         run: |
           ls -d /Applications/Xcode*.app
-          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
-          if [ -z "$X" ]; then echo "::error::Xcode 27 bulunamadı (Capacitor 9 ister)"; exit 1; fi
+          X=$(ls -d /Applications/Xcode_2[0-9]*.app | grep -v '\.0\.app$' | sort -V | tail -1)
           sudo xcode-select -s "$X/Contents/Developer"
           xcodebuild -version
 

@@ -7,7 +7,7 @@ workflows:
     max_build_duration: 45
     environment:
       xcode: latest
-      node: 24
+      node: 22
     triggering:
       events: [push]
       branch_patterns:

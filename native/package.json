@@ -7,12 +7,12 @@
     "web": "node scripts/copy-web.mjs",
     "sync": "node scripts/copy-web.mjs && npx cap sync ios"
   },
-  "engines": { "node": ">=24" },
+  "engines": { "node": ">=22" },
   "dependencies": {
-    "@capacitor/core": "9.2.0",
-    "@capacitor/ios": "9.2.0"
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.2.0"
+    "@capacitor/cli": "8.7.1"
   }
 }
