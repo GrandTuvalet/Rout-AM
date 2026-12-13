@@ -6,7 +6,9 @@
   "ios": {
     "contentInset": "never",
     "scheme": "Rotam",
-    "limitsNavigationsToAppBoundDomains": false
+    "limitsNavigationsToAppBoundDomains": false,
+    "allowsLinkPreview": false,
+    "webContentsDebuggingEnabled": true
   },
   "plugins": {
     "SplashScreen": {
@@ -17,7 +19,9 @@
       "iosSpinnerStyle": "small"
     },
     "LocalNotifications": {
-      "presentationOptions": ["list"]
+      "presentationOptions": [
+        "list"
+      ]
     }
   }
 }
