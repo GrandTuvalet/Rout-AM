@@ -1117,15 +1117,19 @@ const OFM_ATTR = '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy
 const TILE_SOURCES = [
   {id:'vsade', ad:'Sade (vektör)', vec:'positron', dark:'dark', fb:'sade', attr:OFM_ATTR},
   {id:'vrenk', ad:'Renkli (vektör)', vec:'liberty', fb:'renk', attr:OFM_ATTR},
-  {id:'sade', ad:'Sade (eski karo)', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
-  {id:'renk', ad:'Renkli (eski karo)', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
+  {id:'sade', ad:'Sade (eski karo)', arch:true, url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
+  {id:'renk', ad:'Renkli (eski karo)', arch:true, url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
   {id:'sat',  ad:'Uydu', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', max:19, attr:'Tiles &copy; Esri, Maxar, Earthstar Geographics'},
-  {id:'osm',  ad:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'},
-  {id:'topo', ad:'Topografik', url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max:17, sub:'abc', attr:'&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'}
+  {id:'osm',  ad:'OpenStreetMap', arch:true, url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'},
+  {id:'topo', ad:'Topografik', arch:true, url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max:17, sub:'abc', attr:'&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'}
 ];
+/* arch: listede görünmez (arşiv). Eski karolar vektör haritanın görünmez yedeği olarak kalır; OSM ve Topografik ileride geri açılabilir.
+   Dizideki sıra değişmez: kayıtlı takip ekranları stil numarasıyla saklanıyor. */
+const TILE_LIST = TILE_SOURCES.filter(t => !t.arch);
+const TILE_ARCH_TO = {sade:'vsade', renk:'vrenk', osm:'vrenk', topo:'vrenk'};
 const TILE_KEY = 'rotam-tiles2';   /* vektör denemesi: ilk açılışta vektör harita gelsin */
 let tiles, tileIdx = 0, tileErrors = 0, tilePicked = false;
-try { const k = TILE_SOURCES.findIndex(t => t.id === localStorage.getItem(TILE_KEY)); if (k >= 0){ tileIdx = k; tilePicked = true; } } catch(e){}
+try { let id = localStorage.getItem(TILE_KEY); if (TILE_ARCH_TO[id]){ id = TILE_ARCH_TO[id]; localStorage.setItem(TILE_KEY, id); } const k = TILE_SOURCES.findIndex(t => t.id === id); if (k >= 0){ tileIdx = k; tilePicked = true; } } catch(e){}
 
 /* ---------- Vektör harita (MapLibre GL + OpenFreeMap) ----------
    Harita resim karosu değil veri olarak gelir; yollar ve yazılar her karede o anki yakınlıkta ve
@@ -1201,7 +1205,7 @@ function setTiles(){
   tiles = L.tileLayer(src.url, {maxZoom:20, maxNativeZoom:src.max, subdomains:src.sub || 'abc', attribution:src.attr, keepBuffer:4});
   tiles.on('tileerror', () => {
     if (++tileErrors === 6 && !tilePicked){
-      tileIdx = (tileIdx + 1) % TILE_SOURCES.length; toast(`Harita yüklenmedi, ${TILE_SOURCES[tileIdx].ad} deneniyor`); setTiles(); syncTileSel();
+      { const L0 = TILE_LIST, c = L0.indexOf(TILE_SOURCES[tileIdx]); tileIdx = TILE_SOURCES.indexOf(L0[(c + 1) % L0.length]); } toast(`Harita yüklenmedi, ${TILE_SOURCES[tileIdx].ad} deneniyor`); setTiles(); syncTileSel();
     }
   });
   tiles.on('tileload', () => { tileErrors = 0; });
@@ -1212,7 +1216,7 @@ function themeTiles(){ const s = TILE_SOURCES[tileIdx]; if (s.vec && s.dark && t
 function syncTileSel(){ const s = $('tileSel'); if (s) s.value = TILE_SOURCES[tileIdx].id; }
 const TileCtl = L.Control.extend({options:{position:'topright'}, onAdd(){
   const d = L.DomUtil.create('div', 'mapctl glass');
-  d.innerHTML = `<select id="tileSel" aria-label="Harita görünümü">${TILE_SOURCES.map(t => `<option value="${t.id}">${t.ad}</option>`).join('')}</select>`;
+  d.innerHTML = `<select id="tileSel" aria-label="Harita görünümü">${TILE_LIST.map(t => `<option value="${t.id}">${t.ad}</option>`).join('')}</select>`;
   L.DomEvent.disableClickPropagation(d);
   d.firstChild.onchange = e => { tileIdx = TILE_SOURCES.findIndex(t => t.id === e.target.value); tilePicked = true;
     try { localStorage.setItem(TILE_KEY, e.target.value); } catch(err){} setTiles(); };
@@ -4597,7 +4601,7 @@ $('doneAdd').onclick = () => { setClickAdd(false); banner(''); renderAll(); if (
 
 /* ---- yumuşak menü (sağ üst) ---- */
 function syncDrop(){
-  $('dmTiles').innerHTML = TILE_SOURCES.map(t => `<button data-tile="${t.id}" aria-pressed="${t === TILE_SOURCES[tileIdx]}">${esc(t.ad)}</button>`).join('');
+  $('dmTiles').innerHTML = TILE_LIST.map(t => `<button data-tile="${t.id}" aria-pressed="${t === TILE_SOURCES[tileIdx]}">${esc(t.ad)}</button>`).join('');
   [...$('dropm').children].forEach((c, k) => c.style.setProperty('--k', k));
   $('menuBtn').classList.toggle('due', $('exportBtn').classList.contains('due'));
 }

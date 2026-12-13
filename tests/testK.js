@@ -36,7 +36,7 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
     ok('Telefonda dolu gezide panel küçük (peek) açılır', d.documentElement.style.getPropertyValue('--sheet-h') !== '' && !d.body.classList.contains('sheet-full'));
     btn.click(); await sleep(30);
     ok('Düğmeye basınca menü açılır', dm.classList.contains('open') && btn.getAttribute('aria-expanded') === 'true');
-    ok('Harita stilleri menüde, seçili olan işaretli', dm.querySelectorAll('[data-tile]').length > 3 && dm.querySelector(`[data-tile="${$('tileSel').value}"]`).getAttribute('aria-pressed') === 'true');
+    ok('Harita stilleri menüde, seçili olan işaretli', dm.querySelectorAll('[data-tile]').length === 3 && dm.querySelector(`[data-tile="${$('tileSel').value}"]`).getAttribute('aria-pressed') === 'true');
     ok('Paylaş, Ayarlar, Rotayı sil', ['share', 'settings', 'del'].every(g => dm.querySelector(`[data-go="${g}"]`)));
     d.body.dispatchEvent(new w.Event('pointerdown', {bubbles:true})); await sleep(20);
     ok('Dışarı dokununca kapanır', !dm.classList.contains('open'));

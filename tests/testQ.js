@@ -59,6 +59,12 @@ const fs = require('fs'), path = require('path');
   ok('Kayıt haritası ayarı GPS kaydı grubunda', !!tm && /Kayıt sırasında harita/.test(tm.closest('.sp-row').textContent));
   ok('Harita stili ana ekranda/ayarlarda gizli, rota ekranında görünür', /body\.v-home \.mapctl,body\.takip \.mapctl[^{]*\{opacity:0;pointer-events:none\}/.test(html));
 
+  /* arşivlenen stiller: listede yok, kodda duruyor; eski seçim en yakın stile taşınır */
+  ok('Arşivlenen stiller kodda duruyor', ['sade', 'renk', 'osm', 'topo'].every(id => A.w.__rotam.TILE_SOURCES.some(t => t.id === id && t.arch)));
+  { const T = boot({pre:w => w.localStorage.setItem('rotam-tiles2', 'topo')}); await sleep(500);
+    ok('Kayıtlı Topografik seçimi Renkli (vektör) olarak açılır', T.$('tileSel').value === 'vrenk' && T.w.localStorage.getItem('rotam-tiles2') === 'vrenk', T.$('tileSel').value);
+    ok('Konsol hatası yok (arşiv)', T.errs.length === 0, T.errs.slice(0, 2).join(' | ').slice(0, 300)); }
+
   /* Venedik örneği: karışık ulaşım; eski dokunulmamış örnek yükseltilir, elle değiştirilen geziye dokunulmaz */
   const X = A.w.__rotam;
   const VEN = ['Tronchetto','San Giorgio Maggiore','San Zaccaria','Arsenale','Libreria Acqua Alta','Palazzo Bembo','Campo Santo Stefano','Santa Maria della Salute','Zattere','Ponte degli Scalzi','Piazzale Roma','Tronchetto'];
