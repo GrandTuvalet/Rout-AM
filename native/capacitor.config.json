@@ -2,10 +2,22 @@
   "appId": "app.rotam.dev",
   "appName": "Rotam Dev",
   "webDir": "www",
-  "backgroundColor": "#0b1222",
+  "backgroundColor": "#1f6bff",
   "ios": {
     "contentInset": "never",
     "scheme": "Rotam",
     "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 0,
+      "backgroundColor": "#1f6bff",
+      "showSpinner": false,
+      "iosSpinnerStyle": "small"
+    },
+    "LocalNotifications": {
+      "presentationOptions": ["list"]
+    }
   }
 }

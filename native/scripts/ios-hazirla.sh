@@ -31,6 +31,11 @@ set_str NSPhotoLibraryAddUsageDescription "Rotam, dışa aktardığın videoyu F
 pb "Delete :ITSAppUsesNonExemptEncryption" 2>/dev/null || true
 pb "Add :ITSAppUsesNonExemptEncryption bool false"
 
+# Arka planda konum (kilitliyken kayıt sürsün)
+pb "Delete :UIBackgroundModes" 2>/dev/null || true
+pb "Add :UIBackgroundModes array"
+pb "Add :UIBackgroundModes:0 string location"
+
 # Dosyalar uygulamasında görünsün (yedekler için)
 pb "Delete :UIFileSharingEnabled" 2>/dev/null || true
 pb "Add :UIFileSharingEnabled bool true"

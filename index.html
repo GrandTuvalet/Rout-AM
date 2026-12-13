@@ -688,6 +688,9 @@ body.takip .rh-act .rhb-mark,body.takip .rh-act .rhb-end{display:flex;align-item
 body.takip .rhb-mark{background:var(--fill-2);border:0;color:var(--ink)}
 body.takip .rhb-end{background:var(--ink);color:var(--on-ink)}
 body.takip .rh-act{display:flex;gap:8px}
+body.takip .rh-act .rhb-pause{display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;border-radius:18px;padding:0;margin:0;background:var(--fill-2);border:0;color:var(--ink)}
+.rh-act .rhb-pause{width:36px;padding:0;display:grid;place-items:center}.rhb-pause svg{width:18px;height:18px}
+.rechud.paused .rh-live{color:var(--ink-2,#888)}.rechud.paused .rh-live i{animation:none}
 body.takip .home-btn,body.takip .menu-btn,body.takip .dropm,body.takip .caption,body.takip .banner{opacity:0;pointer-events:none}
 .tk-loc{display:grid;place-items:center;position:fixed;right:14px;z-index:970;width:48px;height:48px;border-radius:50%;color:var(--ink);opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .25s,transform .35s var(--spring);bottom:calc(var(--tk-h,250px) + 22px + var(--sab))}
 .tk-loc svg{width:22px;height:22px}
@@ -920,7 +923,7 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
       </div>
       <div class="rh-stay" id="rhStay" hidden></div>
       <div class="rh-ask" id="rhAsk" role="alertdialog" aria-live="assertive" hidden><span id="rhAskT"></span><button id="rhAskNo">Yoksay</button><button id="rhAskYes">Ekle</button></div>
-      <div class="rh-act"><button class="pbtn" id="rhLoc" title="Konumuma dön" aria-label="Konumuma dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></button><button class="pbtn" id="rhMark">Burayı durak yap</button><button class="pbtn rhb-mark" id="rhbMark">+ Burayı durak yap</button><button class="rh-end rhb-end" id="rhbEnd">■ Bitir</button><button class="rh-end" id="rhEnd">Bitir</button></div>
+      <div class="rh-act"><button class="pbtn" id="rhLoc" title="Konumuma dön" aria-label="Konumuma dön"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg></button><button class="pbtn" id="rhMark">Burayı durak yap</button><button class="pbtn rhb-pause" id="rhPause" title="Duraklat" aria-label="Duraklat" aria-pressed="false"></button><button class="pbtn rhb-mark" id="rhbMark">+ Burayı durak yap</button><button class="rh-end rhb-end" id="rhbEnd">■ Bitir</button><button class="rh-end" id="rhEnd">Bitir</button></div>
     </div>
     <button class="chip glass exit-present" id="exitPresent">Çık</button>
     <div class="toast glass" id="toast" hidden></div>
@@ -3848,10 +3851,109 @@ const ruleFields = () => `<div class="dlg-grid">
   <label>Durak sayılsın <select name="min">${[3, 5, 10, 15].map(v => `<option value="${v}" ${v === recRule.min ? 'selected' : ''}>${v} dk${v === 10 ? ' (önerilen)' : ''}</option>`).join('')}</select></label></div>`;
 const takeRule = f => { if (f && f.diam){ recRule = {diam:+f.diam, min:+f.min}; try { localStorage.setItem(RULE_KEY, JSON.stringify(recRule)); } catch(e){} } };
 
+/* ---- Native (Capacitor, iOS) köprüsü: arka plan GPS, kilit ekranı bildirimleri, açılış ekranı ----
+   Web'de NAT = null; aşağıdaki hiçbir şey çalışmaz. */
+const NAT = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C : null; } catch(e){ return null; } })();
+const natP = n => NAT && NAT.Plugins[n] || null;
+const curLang = () => String((typeof LANG === 'string' && LANG) || document.documentElement.lang || 'tr').slice(0, 2) === 'en' ? 'en' : 'tr';
+const NT = {
+  tr:{recT:'Rotam · kayıt sürüyor', pauseT:'Rotam · kayıt duraklatıldı', atStop:'{n}. duraktasın', onWay:'Yoldasın', onWayN:'Yoldasın · {n} durak', pausedB:'Devam etmek için dokun ya da basılı tut',
+      stayT:'Burayı durak olarak ekleyelim mi?', stayB:'{min} dakikadır {d} m içinde duruyorsun.',
+      aPause:'Duraklat', aResume:'Devam et', aMark:'Durak ekle', aStop:'Durdur', aAdd:'Ekle', aSkip:'Yoksay',
+      bgT:'Rotam rotanı kaydediyor', bgM:'Konumun kayıt için kullanılıyor', noPerm:'Konum izni yok. Ayarlar > Rotam Dev > Konum’dan izin ver.'},
+  en:{recT:'Rotam · recording', pauseT:'Rotam · recording paused', atStop:'You are at stop {n}', onWay:'On the way', onWayN:'On the way · {n} stops', pausedB:'Tap or long-press to resume',
+      stayT:'Would you like to add this place as a stop?', stayB:'You have been within {d} m for {min} minutes.',
+      aPause:'Pause', aResume:'Resume', aMark:'Add stop', aStop:'Stop', aAdd:'Add', aSkip:'Dismiss',
+      bgT:'Rotam is recording your route', bgM:'Your location is used for recording', noPerm:'No location permission. Allow it in Settings > Rotam Dev > Location.'}
+};
+const nt = (k, v = {}) => String((NT[curLang()] || NT.tr)[k] || NT.tr[k] || k).replace(/\{(\w+)\}/g, (m, x) => v[x] != null ? v[x] : '');
+const NAT_ID = {rec:7001, stay:7002};
+async function natTypes(){
+  const LN = natP('LocalNotifications'); if (!LN) return;
+  try {
+    await LN.registerActionTypes({types:[
+      {id:'REC_RUN', actions:[{id:'pause', title:nt('aPause')}, {id:'mark', title:nt('aMark')}, {id:'stop', title:nt('aStop'), destructive:true, foreground:true}]},
+      {id:'REC_PAUSED', actions:[{id:'resume', title:nt('aResume')}, {id:'mark', title:nt('aMark')}, {id:'stop', title:nt('aStop'), destructive:true, foreground:true}]},
+      {id:'STAY', actions:[{id:'add', title:nt('aAdd')}, {id:'skip', title:nt('aSkip'), destructive:true}]}
+    ]});
+  } catch(e){}
+}
+async function natNotifyPerm(){
+  const LN = natP('LocalNotifications'); if (!LN) return false;
+  try { let p = await LN.checkPermissions(); if (p.display !== 'granted') p = await LN.requestPermissions(); return p.display === 'granted'; } catch(e){ return false; }
+}
+function natNote(opt = {}){
+  const LN = natP('LocalNotifications'); if (!LN || !REC) return;
+  let n;
+  if (opt.tag === 'rotam-stay'){
+    const d = opt.data || {};
+    n = {id:NAT_ID.stay, title:nt('stayT'), body:nt('stayB', {min:d.mins || REC.rule.min, d:REC.rule.diam}), actionTypeId:'STAY', extra:{kind:'stay', t0:d.t0}, interruptionLevel:'active', threadIdentifier:'rotam-rec'};
+  } else {
+    const paused = !!REC.paused;
+    const head = opt.cur ? nt('atStop', {n:opt.cur}) : opt.n ? nt('onWayN', {n:opt.n}) : nt('onWay');
+    n = {id:NAT_ID.rec, title:nt(paused ? 'pauseT' : 'recT'), body:paused ? `${nt('pausedB')} · ${fmtKm(REC.dist)} ${UL()}` : `${head} · ${fmtKm(REC.dist)} ${UL()}`,
+      actionTypeId:paused ? 'REC_PAUSED' : 'REC_RUN', extra:{kind:'rec'}, interruptionLevel:'passive', threadIdentifier:'rotam-rec'};
+  }
+  LN.removeDeliveredNotifications({notifications:[{id:n.id, title:'', body:''}]}).catch(() => {}).then(() => LN.schedule({notifications:[n]})).catch(() => {});
+}
+function natNoteClose(tag){
+  const LN = natP('LocalNotifications'); if (!LN) return;
+  const ids = tag === 'rotam-stay' ? [NAT_ID.stay] : tag === 'rotam-rec' ? [NAT_ID.rec] : [NAT_ID.rec, NAT_ID.stay];
+  const list = ids.map(id => ({id, title:'', body:''}));
+  LN.cancel({notifications:list.map(x => ({id:x.id}))}).catch(() => {});
+  LN.removeDeliveredNotifications({notifications:list}).catch(() => {});
+}
+/* Arka planda da çalışan GPS (iOS: mavi konum göstergesi çıkar) */
+function natWatch(){
+  const BG = natP('BackgroundGeolocation');
+  if (!BG || !REC){ if (navigator.geolocation) REC.watch = navigator.geolocation.watchPosition(onFix, onGeoErr, {enableHighAccuracy:true, maximumAge:0, timeout:30000}); return; }
+  const rec = REC;
+  const id = BG.addWatcher({backgroundTitle:nt('bgT'), backgroundMessage:nt('bgM'), requestPermissions:true, stale:false, distanceFilter:0}, (loc, err) => {
+    if (REC !== rec) return;
+    if (err){
+      if (err.code === 'NOT_AUTHORIZED'){ toast(nt('noPerm')); onGeoErr({code:2}); }
+      else onGeoErr({code:2});
+      return;
+    }
+    if (loc) onFix({coords:{latitude:loc.latitude, longitude:loc.longitude, accuracy:loc.accuracy, speed:loc.speed}, timestamp:loc.time || Date.now()});
+  });
+  Promise.resolve(id).then(x => { if (REC === rec) rec.natWatch = x; else natUnwatch(x); });
+}
+function natUnwatch(id){ const BG = natP('BackgroundGeolocation'); if (BG && id) try { BG.removeWatcher({id}).catch(() => {}); } catch(e){} }
+async function natStop(){
+  if (!REC) return;
+  const was = !!REC.paused;
+  if (!was) recSetPaused(true);
+  await finishTracking();
+  if (REC && !was && REC.paused) recSetPaused(false);
+}
+if (NAT){
+  document.documentElement.classList.add('native');
+  natTypes();
+  addEventListener('rotam-lang', () => { natTypes(); if (REC) recNoteStatus(); });
+  const LN = natP('LocalNotifications');
+  if (LN) LN.addListener('localNotificationActionPerformed', ev => {
+    const a = ev && ev.actionId, x = ev && ev.notification && ev.notification.extra || {};
+    if (!REC) return;
+    if (a === 'pause') recSetPaused(true);
+    else if (a === 'resume') recSetPaused(false);
+    else if (a === 'mark') recMarkHere();
+    else if (a === 'stop') natStop();
+    else if (a === 'add' || a === 'skip') recAnswer(a, x.t0);
+    else if (a === 'tap'){ try { if (MOB) openTakip(); } catch(e){} }
+  });
+  /* Uygulama öne gelince kilit ekranındaki durumu güncel tut */
+  document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'visible') recHud(); });
+  /* Açılış ekranı: sayfa çizilince yumuşakça kapanır (boş beyaz ekran görünmez) */
+  const hideSplash = () => { const SP = natP('SplashScreen'); if (SP) SP.hide({fadeOutDuration:350}).catch(() => {}); };
+  if (document.readyState === 'complete') setTimeout(hideSplash, 250); else addEventListener('load', () => setTimeout(hideSplash, 250));
+  setTimeout(hideSplash, 6000);
+}
+
 /* Kayıt katmanları */
 const recLayer = L.layerGroup().addTo(map);
 let recLine = null, recMe = null, recAcc = null, recFollow = true, recTimer = null, recSaveT = null, wakeLock = null, recStaysT = 0;
-const recStore = () => { if (!REC) return; try { localStorage.setItem(REC_KEY, JSON.stringify({id:REC.id, start:REC.start, marks:REC.marks, rule:REC.rule, target:REC.target, tripId:REC.tripId, asked:REC.asked, notify:REC.notify, n:REC.pts.length})); } catch(e){} };
+const recStore = () => { if (!REC) return; try { localStorage.setItem(REC_KEY, JSON.stringify({id:REC.id, start:REC.start, marks:REC.marks, rule:REC.rule, target:REC.target, tripId:REC.tripId, asked:REC.asked, notify:REC.notify, paused:REC.paused || 0, pausedMs:REC.pausedMs || 0, n:REC.pts.length})); } catch(e){} };
 const recPersist = () => { clearTimeout(recSaveT); recSaveT = setTimeout(() => { if (REC){ IDB.put('track:' + REC.id, REC.pts.slice()).catch(() => {}); recStore(); } }, 1500); };
 async function lockScreen(){ if (!SET.keepAwake) return; try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch(e){ wakeLock = null; } }
 document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'visible') lockScreen(); });
@@ -3865,7 +3967,7 @@ function recDwell(){
 function recHud(){
   if (!REC) return;
   const P = REC.pts, now = Date.now();
-  $('rhT').textContent = fmtClock(now - REC.start);
+  $('rhT').textContent = fmtClock(recElapsed());
   $('rhKm').textContent = fmtKm(REC.dist);
   const stays = recKept();
   $('rhN').textContent = stays.length + REC.marks.length;
@@ -3876,6 +3978,34 @@ function recHud(){
   else el.hidden = true;
   $('rhAcc').textContent = REC.weak ? 'GPS zayıf' : REC.acc ? `±${Math.round(REC.acc)} m` : 'konum bekleniyor';
   $('recHud').classList.toggle('weak', !!REC.weak);
+  $('recHud').classList.toggle('paused', !!REC.paused);
+  if (REC.paused){ $('rhAcc').textContent = 'Duraklatıldı'; el.hidden = true; }
+  recPauseBtn();
+}
+/* Kayıt süresi: duraklatılan süre sayılmaz */
+const recElapsed = () => !REC ? 0 : Date.now() - REC.start - (REC.pausedMs || 0) - (REC.paused ? Date.now() - REC.paused : 0);
+const PAUSE_IC = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>';
+const RESUME_IC = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.4 0-1.8l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg>';
+function recPauseBtn(){
+  const b = $('rhPause'); if (!b || !REC) return;
+  const on = !!REC.paused, lab = on ? 'Devam et' : 'Duraklat';
+  if (b.dataset.on !== String(on)){ b.dataset.on = String(on); b.innerHTML = on ? RESUME_IC : PAUSE_IC; b.title = lab; b.setAttribute('aria-label', lab); b.setAttribute('aria-pressed', String(on)); }
+}
+/* Duraklat / devam: duraklatılınca gelen konumlar kaydedilmez, aradaki yol mesafeye eklenmez */
+function recSetPaused(on){
+  if (!REC || !!REC.paused === !!on) return;
+  if (on) REC.paused = Date.now();
+  else { REC.pausedMs = (REC.pausedMs || 0) + (Date.now() - REC.paused); REC.paused = 0; REC.anchor = null; }
+  recStore(); recHud(); recNoteStatus();
+  toast(on ? 'Kayıt duraklatıldı' : 'Kayıt devam ediyor');
+}
+function recMarkHere(){
+  if (!REC) return false;
+  const last = REC.pts[REC.pts.length - 1];
+  if (!last){ toast('Konum bekleniyor'); return false; }
+  REC.marks.push({lat:last[0], lng:last[1], t:last[2]}); recStore(); recDraw(); recHud(); recNoteStatus();
+  toast('Bu nokta durak olarak işaretlendi');
+  return true;
 }
 function recDraw(){
   if (!REC) return;
@@ -3895,7 +4025,7 @@ function recDraw(){
   REC.marks.forEach(m => L.marker([m.lat, m.lng], {stay:true, interactive:false, icon:L.divIcon({className:'', html:'<div class="pin sel">+</div>', iconSize:[24,24], iconAnchor:[12,12]})}).addTo(recLayer));
 }
 function onFix(pos){
-  if (!REC) return;
+  if (!REC || REC.paused) return;
   const c = pos.coords, t = pos.timestamp || Date.now(), p = [c.latitude, c.longitude, t, Math.round(c.accuracy || 0)];
   REC.acc = c.accuracy; REC.lastT = t; REC.spd = c.speed != null && c.speed >= 0 ? c.speed : null;
   if (c.accuracy > 75){ REC.weak = true; recHud(); return; }
@@ -3911,7 +4041,7 @@ function onFix(pos){
   if (!REC.anchor) REC.anchor = p;
   else { const da = hav(REC.anchor, p); if (da > 15){ REC.dist += da; REC.anchor = p; } }
   P.push(p);
-  if (P.length - recStaysT > 4 || !REC.stays){ REC.stays = detectStays(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000}); recStaysT = P.length; recAskCheck(); }
+  if (P.length - recStaysT > 4 || !REC.stays){ const nk = recKept().length; REC.stays = detectStays(P, {diam:REC.rule.diam, minMs:REC.rule.min * 60000}); recStaysT = P.length; recAskCheck(); if (NAT && recKept().length !== nk) recNoteStatus(); }
   recDraw(); recHud(); recPersist();
 }
 function onGeoErr(e){
@@ -3920,8 +4050,9 @@ function onGeoErr(e){
   else { REC.weak = true; recHud(); }
 }
 function beginWatch(){
-  if (!navigator.geolocation){ toast('Bu tarayıcı konum vermiyor'); stopTracking(false); return; }
-  REC.watch = navigator.geolocation.watchPosition(onFix, onGeoErr, {enableHighAccuracy:true, maximumAge:0, timeout:30000});
+  if (NAT) natWatch();
+  else if (!navigator.geolocation){ toast('Bu tarayıcı konum vermiyor'); stopTracking(false); return; }
+  else REC.watch = navigator.geolocation.watchPosition(onFix, onGeoErr, {enableHighAccuracy:true, maximumAge:0, timeout:30000});
   document.body.classList.add('tracking'); $('recHud').hidden = false; $('trackBtn').setAttribute('aria-pressed', 'true');
   recFollow = true; lockScreen(); clearInterval(recTimer); recTimer = setInterval(recHud, 1000); recHud(); recDraw();
   if (isMobile()) setSheet('peek');
@@ -3929,6 +4060,7 @@ function beginWatch(){
 function stopTracking(keep){
   if (!REC) return;
   if (REC.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(REC.watch);
+  if (REC.natWatch) natUnwatch(REC.natWatch);
   clearInterval(recTimer); clearTimeout(recSaveT);
   try { wakeLock && wakeLock.release(); } catch(e){} wakeLock = null;
   if (!keep){ IDB.del('track:' + REC.id); try { localStorage.removeItem(REC_KEY); } catch(e){} }
@@ -3938,20 +4070,25 @@ function stopTracking(keep){
 }
 async function startTracking(){
   if (REC) return;
-  if (!window.isSecureContext && location.protocol !== 'file:'){ toast('Konum için sayfa https üzerinden açılmalı'); return; }
+  if (!NAT && !window.isSecureContext && location.protocol !== 'file:'){ toast('Konum için sayfa https üzerinden açılmalı'); return; }
   const lastSt = S.stops[S.stops.length - 1];
   const r = await askDialog({title:'Beni takip et',
     body:`<p>Rotanı kaydetmek için GPS ile seni takip ederim. Bir yerde yeterince kalırsan “Burayı durak olarak ekle?” diye sorarım.</p>
       ${S.stops.length ? `<div class="dlg-seg"><label><input type="radio" name="target" value="append" checked> <span>“${esc(lastSt.name || 'Son durak')}” durağından sonra devam et<span class="vx-sub">Elle eklediğin ${S.stops.length} durak kalır, takip onlardan sonra başlar.</span></span></label><label><input type="radio" name="target" value="new"> Yeni gezi başlat</label></div>` : ''}
       ${ruleFields()}
       <p class="hint"><b>10 dk öneririm:</b> kırmızı ışık, kuyruk, otobüs ya da vapur beklemesi durak sayılmaz; kafe, müze, yemek yakalanır. Kısa fotoğraf molalarını da durak yapmak istersen 5 dk seç. Ne seçersen seç, “Burayı durak yap” ile istediğin an elle ekleyebilirsin.</p>
-      ${'Notification' in window ? `<label class="dlg-chk"><input type="checkbox" name="notify" ${localStorage.getItem('rotam-rec-notify') === '0' ? '' : 'checked'}> Durak bulununca “Burayı durak olarak ekle?” bildirimi gönder</label>` : `<p class="hint">Bildirim için Rotam'ı ana ekrana ekleyip oradan aç. Uygulama açıkken soruyu ekranda gösteririm.</p>`}
-      <p class="hint">Ekran açık kalırsa kayıt kesintisiz sürer. Telefon kilitlenince tarayıcı konumu durdurabilir; döndüğünde kaldığın yerden devam eder. Uzun yolculuklarda bir GPS uygulamasıyla kaydedip GPX içe aktarmak daha sağlam.</p>`,
+      ${'Notification' in window || NAT ? `<label class="dlg-chk"><input type="checkbox" name="notify" ${localStorage.getItem('rotam-rec-notify') === '0' ? '' : 'checked'}> Durak bulununca “Burayı durak olarak ekle?” bildirimi gönder</label>` : `<p class="hint">Bildirim için Rotam'ı ana ekrana ekleyip oradan aç. Uygulama açıkken soruyu ekranda gösteririm.</p>`}
+      ${NAT ? `<p class="hint">Telefon kilitliyken de kayıt sürer. Kilit ekranındaki bildirimden duraklatabilir, durak ekleyebilir ya da kaydı bitirebilirsin. Konum izninde “Her Zaman”ı seçersen iOS kaydı daha az keser.</p>` : `<p class="hint">Ekran açık kalırsa kayıt kesintisiz sürer. Telefon kilitlenince tarayıcı konumu durdurabilir; döndüğünde kaldığın yerden devam eder. Uzun yolculuklarda bir GPS uygulamasıyla kaydedip GPX içe aktarmak daha sağlam.</p>`}`,
     buttons:[{label:'Vazgeç', value:'no'}, {label:'Takibi başlat', value:'go', primary:true}]});
   if (!r || r.k !== 'go') return;
   takeRule(r.form);
   let notify = false;
-  if ('Notification' in window && 'notify' in r.form){
+  if (NAT && 'notify' in r.form){
+    try { localStorage.setItem('rotam-rec-notify', r.form.notify ? '1' : '0'); } catch(e){}
+    notify = !!r.form.notify && await natNotifyPerm();
+    if (r.form.notify && !notify) toast('Bildirim izni yok. Soruyu yine de ekranda gösteririm.');
+  }
+  else if ('Notification' in window && 'notify' in r.form){
     try { localStorage.setItem('rotam-rec-notify', r.form.notify ? '1' : '0'); } catch(e){}
     if (r.form.notify){
       try { if (Notification.permission === 'default') await Notification.requestPermission(); } catch(e){}
@@ -3967,7 +4104,7 @@ async function startTracking(){
 async function resumeTracking(saved){
   const pts = await IDB.get('track:' + saved.id).catch(() => null) || [];
   let dist = 0, an = null; pts.forEach(p => { if (!an) an = p; else { const da = hav(an, p); if (da > 15){ dist += da; an = p; } } });
-  REC = {id:saved.id, start:saved.start, pts, marks:saved.marks || [], dist, anchor:an, rule:saved.rule || {...recRule}, target:saved.target || 'new', tripId:saved.tripId, stays:null, asked:saved.asked || [], notify:!!saved.notify && 'Notification' in window && Notification.permission === 'granted'};
+  REC = {id:saved.id, start:saved.start, pts, marks:saved.marks || [], dist, anchor:an, rule:saved.rule || {...recRule}, target:saved.target || 'new', tripId:saved.tripId, stays:null, asked:saved.asked || [], paused:saved.paused || 0, pausedMs:saved.pausedMs || 0, notify:!!saved.notify && (NAT || 'Notification' in window && Notification.permission === 'granted')};
   REC.stays = detectStays(pts, {diam:REC.rule.diam, minMs:REC.rule.min * 60000});
 }
 async function finishTracking(){
@@ -4047,7 +4184,7 @@ function recAsk(a){
   $('rhAsk').hidden = false;
   try { navigator.vibrate && navigator.vibrate([40, 80, 40]); } catch(e){}
   recNote('Burayı durak olarak ekle?', `${fmtMin(mins)}'dır ${REC.rule.diam} m içinde duruyorsun.`, {tag:'rotam-stay', requireInteraction:true, renotify:true,
-    actions:[{action:'add', title:'Ekle'}, {action:'skip', title:'Yoksay'}], data:{kind:'rotam-stay', t0:a.t0}});
+    actions:[{action:'add', title:'Ekle'}, {action:'skip', title:'Yoksay'}], data:{kind:'rotam-stay', t0:a.t0, mins}});
   recNoteStatus();
 }
 function recAnswer(ans, t0){
@@ -4064,6 +4201,7 @@ $('rhAskYes').onclick = () => recAnswer('add');
 $('rhAskNo').onclick = () => recAnswer('skip');
 /* Sistem bildirimi: varsa service worker üzerinden (Android'de düğmeli), yoksa düz Notification */
 function recNote(title, body, opt = {}){
+  if (NAT){ if (REC && REC.notify) natNote(opt); return; }
   if (!REC || !REC.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
   const o = {body, icon:'icons/icon-192.png', badge:'icons/favicon-64.png', lang:'tr', ...opt};
   const plain = () => { try { const x = {...o}; delete x.actions; new Notification(title, x); } catch(e){} };
@@ -4071,6 +4209,7 @@ function recNote(title, body, opt = {}){
   else plain();
 }
 function recNoteClose(tag){
+  if (NAT){ natNoteClose(tag); return; }
   try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.getNotifications(tag ? {tag} : {})).then(ns => ns.forEach(n => { if (tag || /^rotam-/.test(n.tag || '')) n.close(); })).catch(() => {}); } catch(e){}
 }
 /* Kilit ekranında görünen durum bildirimi (tarayıcı uyuttuğunda güncellenmez) */
@@ -4078,6 +4217,7 @@ function recNoteStatus(){
   if (!REC) return;
   const kept = recKept(), cur = recCurrent(), n = kept.length + REC.marks.length;
   const head = cur ? `${kept.indexOf(cur) + 2}. duraktasın` : n ? `Yoldasın · ${n} durak` : 'Yoldasın';
+  if (NAT){ recNote('', '', {tag:'rotam-rec', cur:cur ? kept.indexOf(cur) + 2 : 0, n}); return; }
   recNote('Rotam · kayıt sürüyor', `${head} · ${fmtKm(REC.dist)} ${UL()}`, {tag:'rotam-rec', silent:true, renotify:false});
 }
 document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'hidden') recNoteStatus(); });
@@ -4087,13 +4227,8 @@ if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigat
 });
 $('trackBtn').onclick = () => REC ? finishTracking() : startTracking();
 $('rhEnd').onclick = () => finishTracking();
-$('rhMark').onclick = () => {
-  if (!REC) return;
-  const last = REC.pts[REC.pts.length - 1];
-  if (!last){ toast('Konum bekleniyor'); return; }
-  REC.marks.push({lat:last[0], lng:last[1], t:last[2]}); recStore(); recDraw(); recHud();
-  toast('Bu nokta durak olarak işaretlendi');
-};
+$('rhMark').onclick = () => recMarkHere();
+$('rhPause').onclick = () => REC && recSetPaused(!REC.paused);
 $('rhLoc').onclick = () => { recFollow = true; recDraw(); };
 
 map.on('dragstart', () => { if (REC) recFollow = false; });
@@ -4539,7 +4674,7 @@ stopTracking = function(keep){ const r = _stopTracking(keep); if (MOB && VIEW ==
 /* hızlı başlat: soru sormadan, ayarlardaki kurallarla */
 async function quickTrack(target){
   if (REC){ openTakip(); return; }
-  if (!window.isSecureContext && location.protocol !== 'file:'){ toast('Konum için sayfa https üzerinden açılmalı'); return; }
+  if (!NAT && !window.isSecureContext && location.protocol !== 'file:'){ toast('Konum için sayfa https üzerinden açılmalı'); return; }
   if (!navigator.geolocation){ toast('Bu tarayıcı konum vermiyor'); return; }
   let notify = false;
   if ('Notification' in window && localStorage.getItem('rotam-rec-notify') !== '0'){
@@ -4694,7 +4829,7 @@ function renderHome(){
 }
 function recHome(){
   const on = !!REC; $('hmRec').hidden = !on;
-  if (on){ $('hmRecT').textContent = fmtClock(Date.now() - REC.start); $('hmRecKm').textContent = `${fmtKm(REC.dist)} ${UL()}`; }
+  if (on){ $('hmRecT').textContent = fmtClock(recElapsed()); $('hmRecKm').textContent = `${fmtKm(REC.dist)} ${UL()}`; }
 }
 setInterval(() => { if (VIEW === 'home' && REC) recHome(); }, 1000);
 function openFromHome(t){ if (t !== S) openTrip(t); else fitAll(); go('editor'); if (!t.stops.length) setSheet('half'); }
