@@ -1,4 +1,4 @@
-/* testR: kayıtta duraklat/devam + iPhone (Capacitor) köprüsü: arka plan GPS, kilit ekranı bildirimi ve düğmeleri, açılış ekranı */
+/* testX: kayıtta duraklat/devam + iPhone (Capacitor) köprüsü: arka plan GPS, kilit ekranı bildirimi ve düğmeleri, açılış ekranı */
 const {boot, sleep} = require('./harness');
 function track(){
   let lat = 44.4939, lng = 11.3426, t = Date.UTC(2026, 11, 6, 9, 0, 0); const P = [];
@@ -109,19 +109,17 @@ function capMock(w, log){
     $('dlg').querySelector('.btn-p').click(); await sleep(150);
     ok(tag + 'Bitirince GPS izleyicisi kapanır ve bildirimler kalkar', log.some(l => l[0] === 'removeWatcher' && l[1] === 'w1') && log.some(l => l[0] === 'cancel' && l[1].includes(7001)));
     if (lang === 'tr'){
-      const X = w.__rotam, q = '1080';
+      const RN = w.RotamNative;
+      ok('Uygulamada RotamNative köprüsü var (saveVideo, shareVideo, shareFile)', RN && typeof RN.saveVideo === 'function' && typeof RN.shareVideo === 'function' && typeof RN.shareFile === 'function');
       const big = new w.Blob([new Uint8Array(7 * 1024 * 1024 + 5)], {type:'video/mp4'});
-      X.vxDone({blob:big, q, ext:'mp4', W:1080, H:1920, fps:30, ms:20000, mode:'wc', br:8e6});
-      await sleep(20);
-      const btn = [...$('dlg').querySelectorAll('button')];
-      ok('Video: İndir yok; Film Rulosuna kaydet ve Paylaş var', !btn.some(b => /İndir/.test(b.textContent)) && btn.some(b => b.dataset.a === 'nsave' && /Film Rulosuna kaydet/.test(b.textContent)) && btn.some(b => b.dataset.a === 'nshare'));
-      btn.find(b => b.dataset.a === 'nsave').click(); await sleep(300);
+      const r1 = await RN.saveVideo(big, 'gezi-1080p.mp4');
       const wr = log.filter(l => l[0] === 'write' || l[0] === 'append');
       ok('Video önbelleğe parça parça yazılır (7 MB → 3 parça)', wr.length === 3 && wr[0][0] === 'write', JSON.stringify(wr));
-      ok('Film Rulosuna kaydet: Fotoğraflar eklentisi çağrılır', log.some(l => l[0] === 'saveVideo' && /^file:\/\/\/cache\/rotam-export\/.+\.mp4$/.test(l[1])));
-      btn.find(b => b.dataset.a === 'nshare').click(); await sleep(200);
-      ok('Paylaş: iOS paylaşım sayfası açılır, dosya ikinci kez yazılmaz', log.some(l => l[0] === 'share') && log.filter(l => l[0] === 'write').length === 1);
-      btn.find(b => b.dataset.a === 'close').click(); await sleep(20);
+      ok('saveVideo: Fotoğraflar eklentisi çağrılır', r1 === true && log.some(l => l[0] === 'saveVideo' && l[1] === 'file:///cache/rotam-export/gezi-1080p.mp4'));
+      await RN.shareVideo(big, 'gezi-1080p.mp4');
+      ok('shareVideo: paylaşım sayfası açılır, dosya ikinci kez yazılmaz', log.some(l => l[0] === 'share') && log.filter(l => l[0] === 'write').length === 1);
+      await RN.shareFile(new w.Blob(['x']), 'Yedek Gezi.rotam');
+      ok('shareFile: Türkçe/boşluklu ad güvenli yola çevrilir', log.some(l => l[0] === 'share' && l[1] === 'file:///cache/rotam-export/Yedek_Gezi.rotam'));
     }
     ok(tag + 'Konsol hatası yok', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }

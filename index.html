@@ -3663,21 +3663,19 @@ function vxDone(out){
   const file = window.File ? new File([out.blob], name, {type:out.blob.type}) : null;
   const canShare = !!(file && navigator.canShare && navigator.share && (() => { try { return navigator.canShare({files:[file]}); } catch(e){ return false; } })());
   const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
-  const auto = !NAT && !isMobile();
+  const auto = !isMobile();
   if (auto) download();
   w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Video indirildi' : 'Video hazır'}</h3>
     <p><b>${esc(name)}</b><br>${out.W}×${out.H} · ${out.fps} fps${out.codec ? ' · ' + out.codec : ''} · ${fmtClock(out.ms)} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB</p>
     ${out.mode === 'mr' ? '<p class="hint">Bu tarayıcı hızlı kodlamayı desteklemediği için video gerçek zamanlı kaydedildi.</p>' : ''}
     <p class="hint vx-diag">Teknik: harita ${esc(out.map || '?')} · ${out.mode === 'wc' ? 'kare kare kodlama' : 'gerçek zamanlı kayıt'} · ${out.brMode === 'quantizer' ? 'sabit kalite' : (out.adapt ? 'uyarlanır, en çok ' : 'hedef ') + ((out.br || 0) / 1e6).toFixed(1) + ' Mbps'} · gerçek ${(out.blob.size * 8 / Math.max(1, out.ms) / 1e3).toFixed(1)} Mbps${out.hevcFailed ? ' · H.265 olmadı, H.264 kullanıldı' : ''}</p>
-    ${NAT ? natBtns('video') : `<div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div>`}</div>`;
+    <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
   const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
   const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } };
   document.addEventListener('keydown', key, true);
-  const nf = NAT ? natFileJob(out.blob, name) : null;
   w.onclick = e => {
     const b = e.target.closest('[data-a]');
     if (!b){ if (e.target === w) close(); return; }
-    if (nf && natAct(b, nf, S.title || 'Rotam')) return;
     if (b.dataset.a === 'dl') download();
     else if (b.dataset.a === 'share') navigator.share({files:[file], title:S.title || 'Rotam'}).catch(() => {});
     else close();
@@ -3944,29 +3942,26 @@ function natFileJob(blob, name){
     return (await FS.getUri({path, directory:'CACHE'})).uri;
   })().catch(e => { pr = null; throw e; }));
 }
-function natBtns(kind){
-  return kind === 'video'
-    ? `<div class="dlg-a"><button class="btn-s" data-a="close">Kapat</button><button class="btn-s" data-a="nshare">Paylaş</button><button class="btn-p" data-a="nsave">Film Rulosuna kaydet</button></div>`
-    : `<div class="dlg-a"><button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="nshare">Dosyalar'a kaydet / Paylaş</button></div>`;
+/* Dil/arayüz tarafının kullandığı sözleşme: window.RotamNative (yalnız uygulamada var)
+   saveVideo: Fotoğraflar'a (Film Rulosu) kaydeder; shareVideo/shareFile: iOS paylaşım sayfası (Mesajlar, WhatsApp, Instagram, Dosyalar'a kaydet…) */
+const natJobs = new WeakMap();
+const natJob = (blob, name) => { let j = natJobs.get(blob); if (!j){ j = natFileJob(blob, name); natJobs.set(blob, j); } return j(); };
+async function natShare(blob, name, title){
+  const uri = await natJob(blob, name);
+  try { await natP('Share').share({files:[uri], title:title || name}); return true; }
+  catch(e){ if (/cancel/i.test(String(e && (e.message || e.code) || ''))) return false; throw e; }
 }
-/* Kaydet (Fotoğraflar) ve Paylaş (iOS paylaşım sayfası: Mesajlar, WhatsApp, Instagram, Dosyalar'a kaydet…) */
-function natAct(b, job, title, onShared){
-  const a = b.dataset.a;
-  if (a !== 'nsave' && a !== 'nshare') return false;
-  if (b.disabled) return true;
-  const lab = b.textContent; b.disabled = true; b.textContent = 'Hazırlanıyor…';
-  const end = () => { b.disabled = false; b.textContent = lab; };
-  job().then(uri => {
-    if (a === 'nsave'){
-      const RP = natP('RotamPhotos');
-      if (!RP) return natP('Share').share({files:[uri], title});
-      return RP.saveVideo({path:uri}).then(() => { b.textContent = 'Kaydedildi ✓'; toast('Video Film Rulosuna kaydedildi'); setTimeout(end, 1800); return 'kept'; },
-        e => { end(); toast(e && e.code === 'DENIED' ? 'Fotoğraflar izni yok. Ayarlar > Rotam Dev > Fotoğraflar’dan izin ver.' : 'Video kaydedilemedi'); return 'kept'; });
-    }
-    return natP('Share').share({files:[uri], title}).then(() => { onShared && onShared(); }).catch(() => {});
-  }).then(r => { if (r !== 'kept') end(); }).catch(() => { end(); toast('Dosya hazırlanamadı'); });
-  return true;
-}
+if (NAT) window.RotamNative = {
+  async saveVideo(blob, name){
+    const uri = await natJob(blob, name || 'routan.mp4');
+    const RP = natP('RotamPhotos');
+    if (!RP) return natShare(blob, name);
+    try { await RP.saveVideo({path:uri}); return true; }
+    catch(e){ const er = new Error(e && e.code === 'DENIED' ? 'denied' : 'save'); er.code = e && e.code; throw er; }
+  },
+  shareVideo:(blob, name, title) => natShare(blob, name || 'routan.mp4', title),
+  shareFile:(blob, name, title) => natShare(blob, name || 'yedek.rotam', title)
+};
 if (NAT){
   document.documentElement.classList.add('native');
   natTypes();
@@ -4330,7 +4325,7 @@ $('gpxFile').onchange = async e => {
   beginWatch();
   if (r.k === 'end') finishTracking();
 })();
-window.__rotam = {vxDone, planeTurn, planeTarget, thumbSVG:(...a) => thumbSVG(...a), glCam, mapSrc, vxVecExport, vxVecLive, TILE_SOURCES, detectStays, sameStay, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate, buildTimeline, zoomRaw, faceStep, walkSVG, ICONS};
+window.__rotam = {planeTurn, planeTarget, thumbSVG:(...a) => thumbSVG(...a), glCam, mapSrc, vxVecExport, vxVecLive, TILE_SOURCES, detectStays, sameStay, buildFromTrack, parseGPX, simplifyTrack, guessMode, exportVideo, openExport, vxSize, bez, vxEstimate, buildTimeline, zoomRaw, faceStep, walkSVG, ICONS};
 
 /* ---------- Geziler, dışa/içe aktarma, tema ---------- */
 function openTrip(t){
@@ -4473,20 +4468,18 @@ function deliverFile(blob, name, done){
     const f = new File([blob], name, {type}); try { if (navigator.canShare({files:[f]})){ file = f; canShare = true; break; } } catch(e){}
   }
   const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); done && done('dl'); };
-  const auto = !NAT && !isMobile();
+  const auto = !isMobile();
   if (auto) download();
   w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Dosya indirildi' : 'Dosya hazır'}</h3>
     <p><b>${esc(name)}</b><br>${mb < 0.1 ? '&lt;0,1' : (mb < 10 ? mb.toFixed(1) : Math.round(mb))} MB</p>
     <p class="hint">Bu dosyayı Rotam'da <b>İçe aktar</b> ile açabilirsin. Telefonda “Dosyalar”a ya da buluta kaydetmen yeterli.</p>
-    ${NAT ? natBtns('file') : `<div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div>`}</div>`;
+    <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
   const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
   const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } };
   document.addEventListener('keydown', key, true);
-  const nf = NAT ? natFileJob(blob, name) : null;
   w.onclick = e => {
     const b = e.target.closest('[data-a]');
     if (!b){ if (e.target === w) close(); return; }
-    if (nf && natAct(b, nf, name, () => done && done('share'))) return;
     if (b.dataset.a === 'dl') download();
     else if (b.dataset.a === 'share') navigator.share({files:[file], title:name}).then(() => done && done('share')).catch(() => {});
     else close();

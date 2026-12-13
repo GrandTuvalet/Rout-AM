@@ -3,7 +3,7 @@
   "private": true,
   "description": "Rotam (index.html) için jsdom duman testleri",
   "scripts": {
-    "test": "node testA.js && node testB.js && node testC.js && node testD.js && node testE.js && node testF.js && node testG.js && node testH.js && node testI.js && node testJ.js && node testK.js && node testL.js && node testM.js && node testN.js && node testO.js && node testP.js && node testQ.js && node testR.js",
+    "test": "node testA.js && node testB.js && node testC.js && node testD.js && node testE.js && node testF.js && node testG.js && node testH.js && node testI.js && node testJ.js && node testK.js && node testL.js && node testM.js && node testN.js && node testO.js && node testP.js && node testQ.js && node testX.js",
     "test:player": "node testA.js",
     "test:media": "node testB.js",
     "test:tracking": "node testC.js",
@@ -11,7 +11,7 @@
     "test:backup": "node testE.js && node testF.js",
     "test:livestop": "node testJ.js",
     "test:logo": "node testP.js",
-    "test:native": "node testR.js",
+    "test:native": "node testX.js",
     "test:mobile": "node testK.js && node testL.js && node testM.js && node testN.js && node testO.js"
   },
   "dependencies": {

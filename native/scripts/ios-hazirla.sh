@@ -7,7 +7,7 @@ VER="${1:-0.3}"; BUILD="${2:-1}"
 APP=ios/App/App
 PL="$APP/Info.plist"
 pb() { /usr/libexec/PlistBuddy -c "$1" "$PL"; }
-set_str() { pb "Delete :$1" 2>/dev/null || true; pb "Add :$1 string $2"; }
+set_str() { plutil -replace "$1" -string "$2" "$PL"; }   # plutil: kesme işaretli metinlerde sorun çıkmaz
 
 # Simge ve açılış ekranı
 cp resources/icon-1024.png "$APP/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"

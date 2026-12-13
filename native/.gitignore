@@ -1,5 +1,6 @@
 node_modules/
-www/
-ios/
-build/
+/www/
+/ios/
+/build/
+/Payload/
 *.ipa
