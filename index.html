@@ -502,7 +502,8 @@ body.recording .recdot{display:block}
   .leaflet-bottom.leaflet-right{right:0;left:0;display:flex;justify-content:flex-end;pointer-events:none}
   .leaflet-control-attribution{margin:0!important;padding:0 8px 0 6px!important;font-size:8.5px!important;line-height:14px;border-radius:7px 0 0 0!important;background:transparent!important;-webkit-backdrop-filter:none;backdrop-filter:none;opacity:.8;pointer-events:auto;text-shadow:0 0 3px var(--halo),0 0 1px var(--halo)}
   .leaflet-control-attribution{margin-bottom:max(0px,calc(var(--sab) - 16px))!important}
-  #panel{bottom:var(--sheet-b)}
+  #panel{bottom:calc(var(--sheet-b) + var(--kb, 0px))}
+  body.kb-open .player,body.kb-open .rechud{opacity:0;pointer-events:none}
   .menu-btn{display:grid;place-items:center;position:fixed;top:calc(var(--sat) + 12px);right:12px;z-index:1110;width:46px;height:46px;border-radius:50%;padding:0;color:var(--ink);transition:transform .25s}
   .menu-btn svg{width:21px;height:21px;grid-area:1/1;transition:transform .35s cubic-bezier(.3,1.4,.5,1),opacity .2s}
   .menu-btn .ic-x{opacity:0;transform:rotate(-90deg) scale(.6)}
@@ -1259,6 +1260,15 @@ function ghostShownSeg(i, gs){
 
 /* ---------- Yol bulma (OpenStreetMap) ---------- */
 const routeCache = new Map();
+/* Yol bulucu süre vermezse: kısa yolda şehir içi, uzun yolda şehirlerarası ortalama hız */
+function modeKmh(mode, distM){
+  const km = distM / 1000, m = MODES[mode] || MODES.walk;
+  if (mode === 'car') return km < 15 ? 35 : km < 60 ? 60 : 95;
+  if (mode === 'bus') return km < 15 ? 22 : km < 60 ? 45 : 75;
+  if (mode === 'train') return km < 30 ? 50 : km < 120 ? 95 : 150;
+  if (mode === 'plane') return Math.max(300, Math.min(800, km * 1.2));
+  return m.kmh;
+}
 async function routeVia(profile, pts){
   const key = profile + '|' + pts.map(p => p[0].toFixed(5)+','+p[1].toFixed(5)).join(';');
   if (routeCache.has(key)) return routeCache.get(key);
@@ -1270,7 +1280,7 @@ async function routeVia(profile, pts){
       const r = await fetch(u); if (!r.ok) continue;
       const j = await r.json();
       if (j.code !== 'Ok' || !j.routes || !j.routes[0]) continue;
-      const res = {geom:j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]), dist:j.routes[0].distance};
+      const res = {geom:j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]), dist:j.routes[0].distance, dur:j.routes[0].duration};
       routeCache.set(key, res); return res;
     } catch(e){}
   }
@@ -1280,7 +1290,7 @@ let computeToken = 0;
 async function computeSeg(i){
   const seg = S.segs[i]; if (!seg) return;
   const pts = segPts(i), m = MODES[seg.mode];
-  seg.warn = '';
+  seg.warn = ''; seg.tv = 2;   /* tv 2: süre yol bulucudan; eski kayıtlar bir kez yeniden hesaplanır */
   if (seg.track && seg.track.length > 1 && seg.useTrack !== false){
     const a = S.stops[i], b = S.stops[i + 1];
     seg.geom = [[a.lat, a.lng], ...seg.track.slice(1, -1), [b.lat, b.lng]];
@@ -1294,17 +1304,19 @@ async function computeSeg(i){
     seg.loading = false;
     if (r){ seg.geom = r.geom; seg.dist = r.dist; }
     else { seg.geom = pts; seg.dist = pathLen(pts); seg.warn = 'Yol bulunamadı, düz çizgi gösteriliyor. İnternetini kontrol et ya da ara nokta ekle.'; }
+    /* Süre yol bulucunun kendi hesabından gelir (otoyol, şehir içi hızları); otobüs duraklar yüzünden biraz daha yavaş */
+    if (r && r.dur > 0){ seg.min = r.dur / 60 * (seg.mode === 'bus' ? 1.3 : 1); return; }
   } else {
     seg.geom = m.air ? arc(pts) : m.water ? smooth(pts) : pts;
     seg.dist = pathLen(seg.geom);
   }
-  seg.min = seg.dist / 1000 / m.kmh * 60;
+  seg.min = seg.dist / 1000 / modeKmh(seg.mode, seg.dist) * 60;
 }
 async function computeAll(force){
   const tok = ++computeToken, trip = S;
   for (let i = 0; i < trip.segs.length; i++){
     if (tok !== computeToken || trip !== S) return;
-    if (force || !trip.segs[i].geom) await computeSeg(i);
+    if (force || !trip.segs[i].geom || trip.segs[i].tv !== 2) await computeSeg(i);
   }
   renderAll(); save();
 }
@@ -2141,7 +2153,7 @@ function tick(now){
       if (a.capSeg !== s.i){
         a.capSeg = s.i;
         const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
-        const real = S.segs[s.i] && S.segs[s.i].durMs ? S.segs[s.i].durMs / 60000 : s.len / 1000 / m.kmh * 60;
+        const real = S.segs[s.i] && S.segs[s.i].durMs ? S.segs[s.i].durMs / 60000 : S.segs[s.i] && S.segs[s.i].min ? S.segs[s.i].min : s.len / 1000 / modeKmh(S.segs[s.i] ? S.segs[s.i].mode : 'walk', s.len) * 60;
         caption(m.ad, `${from.name} → ${to.name}`, `${fmtKm(s.len)} ${UL()} · ${S.segs[s.i] && S.segs[s.i].durMs ? '' : 'yaklaşık '}${fmtMin(real)}`, mcol(m));
       }
       const raw = (t - s.pauseEnd) / (s.t1 - s.pauseEnd), frac = ease(raw), d = s.len * frac;
@@ -2790,7 +2802,7 @@ function vxStep(X, dt){
       if (X.capSeg !== s.i){
         X.capSeg = s.i;
         const from = S.stops[Math.max(0, prevVis(s.i))], nv = nextVis(s.i), to = S.stops[nv >= 0 ? nv : s.i + 1];
-        const seg = S.segs[s.i], real = seg && seg.durMs ? seg.durMs / 60000 : s.len / 1000 / m.kmh * 60;
+        const seg = S.segs[s.i], real = seg && seg.durMs ? seg.durMs / 60000 : seg && seg.min ? seg.min : s.len / 1000 / modeKmh(seg ? seg.mode : 'walk', s.len) * 60;
         X.cap = {k:m.ad, v:`${from.name} → ${to.name}`, s:`${fmtKm(s.len)} ${UL()} · ${seg && seg.durMs ? '' : 'yaklaşık '}${fmtMin(real)}`, color:mcol(m)};
       }
       const raw = (t - s.pauseEnd) / (s.t1 - s.pauseEnd), frac = ease(raw), d = s.len * frac;
@@ -3721,7 +3733,7 @@ function onFix(pos){
   if (last){
     const d = hav(last, p), dt = (t - last[2]) / 1000;
     if (dt <= 0) return;
-    if (d / dt > 90 && dt < 120) { recHud(); return; }   /* ani sıçrama: GPS hatası */
+    if ((d / dt > 90 && dt < 120) || d / dt > 250) { recHud(); return; }   /* ani sıçrama: GPS hatası (uzun aradan sonra bile uçaktan hızlı olamaz) */
     if (d < 4 && dt < 20) { recHud(); return; }           /* yerinde: seyrelt */
   }
   /* Mesafe: GPS titremesini saymamak için en az 15 m ilerleyince eklenir */
@@ -4250,7 +4262,21 @@ function applySheet(px){
   [$('grab'), $('head')].forEach(el => { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); });
 })();
 let resizeT;
-const onResize = () => { clearTimeout(resizeT); resizeT = setTimeout(() => { applySheet(); map.invalidateSize({pan:false}); }, 80); };
+/* iPhone klavyesi sayfayı küçültmez, üstüne biner: panelin altını klavyenin üstüne taşı */
+function syncKb(){
+  const vv = window.visualViewport; if (!vv) return;
+  const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+  document.documentElement.style.setProperty('--kb', (kb > 60 ? kb : 0) + 'px');
+  document.body.classList.toggle('kb-open', kb > 60);
+}
+const onResize = () => { syncKb(); clearTimeout(resizeT); resizeT = setTimeout(() => { syncKb(); applySheet(); map.invalidateSize({pan:false}); }, 80); };
+if (window.visualViewport) visualViewport.addEventListener('scroll', syncKb);
+/* odaklanan alan panelde görünür kalsın */
+$('panel').addEventListener('focusin', e => {
+  if (!isMobile() || !e.target.matches('input,textarea')) return;
+  if (sheet !== 'full') setSheet('full');
+  setTimeout(() => { syncKb(); applySheet(); if (e.target.id !== 'q' && e.target.id !== 'tripTitle') e.target.scrollIntoView({block:'center', behavior:'smooth'}); else $('panel').scrollTop = 0; }, 320);
+});
 addEventListener('resize', onResize);
 if (window.visualViewport) visualViewport.addEventListener('resize', onResize);
 
