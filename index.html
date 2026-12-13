@@ -325,9 +325,28 @@ body.cv-play #map .leaflet-tile-pane,body.cv-play #map .leaflet-overlay-pane,bod
 .pl.rec .saveic{width:19px;height:19px}
 .pl.anim-only{display:none}
 body.anim-on .pl.anim-only{display:flex}
+body.anim-on .player .idle-only{display:none!important}
 body.anim-on .track{cursor:pointer}
 .bar{transition:transform .15s;transform-origin:50% 50%}
 body.anim-on .track:hover .bar{transform:scaleY(2)}
+.scrub{display:none;position:absolute;left:16px;right:16px;bottom:calc(100% + 4px);height:34px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+body.anim-on .scrub{display:block}
+body.anim-on .track .bar{display:none}
+.sc-rail{position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;border-radius:999px;background:var(--glass-strong);box-shadow:0 1px 6px rgb(0 0 0 / .18),inset 0 0 0 1px var(--hair);transition:height .18s,margin .18s}
+.scrub:hover .sc-rail,.scrub.drag .sc-rail{height:12px;margin-top:-6px}
+.sc-rail i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:var(--ink)}
+.sc-rail b{position:absolute;top:50%;left:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--ink);border:3px solid var(--on-ink);box-shadow:0 2px 8px rgb(0 0 0 / .3);transition:transform .15s}
+.scrub.drag .sc-rail b{transform:scale(1.2)}
+.sc-ticks{position:absolute;inset:0;pointer-events:none}
+.sc-ticks span{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--ink-3);opacity:.8}
+.sc-tip{position:absolute;bottom:calc(100% + 2px);left:0;transform:translateX(-50%);white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;padding:6px 10px;border-radius:12px;background:var(--ink);color:var(--on-ink);font:700 12px var(--body);opacity:0;pointer-events:none;transition:opacity .15s}
+.scrub.drag .sc-tip,.scrub:hover .sc-tip{opacity:1}
+#zoomBtn .zl-open,#zoomBtn .zl-back{display:none}
+#zoomBtn[aria-pressed="true"] .zl-lock{display:none}
+#zoomBtn[aria-pressed="true"]:not(.panned) .zl-open{display:block}
+#zoomBtn.panned .zl-lock,#zoomBtn.panned .zl-open{display:none}
+#zoomBtn.panned .zl-back{display:block}
+#zoomBtn[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
 details.settings{position:relative;flex:none}
 details.settings summary{list-style:none}
 details.settings summary::-webkit-details-marker{display:none}
@@ -822,7 +841,9 @@ body.anim-on .menu-btn,body.anim-on .home-btn{opacity:0;pointer-events:none}
     <div class="player glass" id="player">
       <button class="play" id="playBtn" aria-label="Animasyonu oynat"></button>
       <button class="pl anim-only" id="restartBtn" title="Baştan oynat" aria-label="Baştan oynat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg></button>
+      <button class="pl anim-only" id="zoomBtn" aria-pressed="false" title="Yakınlaştırma kilidi: açınca parmakla ya da tekerlekle yakınlaştırabilirsin, kamera yine takip eder"><svg class="zl-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><svg class="zl-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M19.5 19.5l-4.6-4.6M8 10.5h5M10.5 8v5"/></svg><svg class="zl-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5"/></svg><span class="t" id="zoomLbl">Zoom kilitli</span></button>
       <button class="pl anim-only" id="stopBtn" title="Durdur ve düzenlemeye dön" aria-label="Animasyonu durdur"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg></button>
+      <div class="scrub" id="scrub" role="slider" aria-label="İleri / geri sar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="sc-rail"><div class="sc-ticks" id="scTicks"></div><i id="scFill"></i><b id="scKnob"></b></div><span class="sc-tip" id="scTip"></span></div>
       <div class="track" title="Dokunarak ileri/geri sar"><div class="lbl" id="trackLbl">Oynatmaya hazır</div><div class="bar"><i id="progBar"></i></div></div>
       <button class="pl" id="mediaBtn" aria-pressed="true" title="Duraklarda medyayı göster">
         <svg class="on-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 15.5l4.5-4 4 3.5 3-2.5 5.5 4.5"/><circle cx="15.5" cy="9.5" r="1.4"/></svg>
@@ -1978,6 +1999,8 @@ function camPad(){
 }
 function camStep(dt, pos, zd){
   const a = anim, P = map.project(L.latLng(pos), 0);
+  /* Zoom serbest: kullanıcının yakınlığı korunur, kamera yine takip eder; elle kaydırınca takip bekler */
+  if (a.freeZoom){ if (a.userPan || a.zooming || map._animatingZoom) return; zd = map.getZoom(); if (a.cam) a.cam.z = zd; }
   if (!a.cam) a.cam = {z:zd, p:P};
   else camFollow(a.cam, dt, P, zd);
   centerOn(map.unproject(a.cam.p, 0), a.cam.z);
@@ -2017,6 +2040,8 @@ function play(opts = {}){
   if (opts.paused) anim.pauseAfterFirst = true;
   if (!follows()) fitTo(L.latLngBounds(tl.segs.flatMap(s => s.g)), {animate:false});
   document.body.classList.add('playing', 'anim-on');
+  if (opts.freeZoom) anim.freeZoom = true;
+  scrubTicks(); scrubSet(at / tl.end); zoomUI();
   $('playBtn').innerHTML = PAUSE; $('playBtn').setAttribute('aria-label', 'Duraklat');
   liveStart();
   requestAnimationFrame(tick);
@@ -2129,7 +2154,7 @@ function tick(now){
     requestAnimationFrame(tick); return;
   }
   const t = now - a.start; a.elapsed = t;
-  $('progBar').style.width = Math.min(100, t / a.tl.end * 100) + '%';
+  $('progBar').style.width = Math.min(100, t / a.tl.end * 100) + '%'; if (!scrubbing) scrubSet(t / a.tl.end);
   let pos = null, waiting = false, camPos = null, camZ = null;
   const nums = a.nums || (a.nums = visNums());
   for (const s of a.tl.segs){
@@ -2202,12 +2227,12 @@ function tick(now){
 function finish(){
   anim.done = true; document.body.classList.remove('playing');
   const el = moverEl(); if (el) el.classList.add('idle');
-  $('playBtn').innerHTML = REPLAY; $('playBtn').setAttribute('aria-label', 'Tekrar oynat'); $('progBar').style.width = '100%';
+  $('playBtn').innerHTML = REPLAY; $('playBtn').setAttribute('aria-label', 'Tekrar oynat'); $('progBar').style.width = '100%'; scrubSet(1);
   if (rec) setTimeout(endRecording, 2000);
 }
 function stopAnim(silent){
   cancelMedia(); liveStop();
-  animLayer.clearLayers(); anim = null; $('caption').hidden = true; $('progBar').style.width = '0'; $('trackLbl').textContent = 'Oynatmaya hazır';
+  animLayer.clearLayers(); anim = null; $('caption').hidden = true; $('progBar').style.width = '0'; scrubSet(0); $('trackLbl').textContent = 'Oynatmaya hazır'; zoomUI();
   document.body.classList.remove('playing', 'anim-on'); $('playBtn').innerHTML = PLAY; $('playBtn').setAttribute('aria-label', 'Animasyonu oynat');
   map.options.zoomSnap = 0.25;
   if (!silent) renderAll(); else { drawLines(); drawPins(); drawBubbles(); }
@@ -2229,11 +2254,57 @@ function stopToEdit(){
   const b = visBounds(); if (b.isValid()) fitTo(b, {maxZoom:16});
 }
 $('stopBtn').onclick = () => { if (rec){ cancelRecording(); return; } stopToEdit(); };
+/* ---- geniş ileri/geri sarma çizgisi: sürükle, durak noktaları, hangi bölümde olduğunu gösterir ---- */
+let scrubbing = false;
+function scrubSet(f){
+  f = Math.max(0, Math.min(1, f || 0));
+  $('scFill').style.width = f * 100 + '%'; $('scKnob').style.left = f * 100 + '%';
+  $('scrub').setAttribute('aria-valuenow', Math.round(f * 100));
+}
+function scrubTicks(){
+  if (!anim) return;
+  const tl = anim.tl;
+  $('scTicks').innerHTML = tl.segs.slice(1).map(s => `<span style="left:${(s.t0 / tl.end * 100).toFixed(2)}%"></span>`).join('');
+}
+function scrubTip(f){
+  if (!anim) return;
+  const tl = anim.tl, t = f * tl.end;
+  const k = Math.max(0, tl.segs.findIndex(s => t < s.t1)), sg = tl.segs[k < 0 ? tl.segs.length - 1 : k];
+  const nx = tl.segs[k + 1] ? tl.segs[k + 1].i : tl.vl, nums = visNums();
+  $('scTip').textContent = sg ? `${pad2(nums[sg.i])} ${S.stops[sg.i].name} → ${S.stops[nx] ? S.stops[nx].name : ''}` : '';
+  $('scTip').style.left = Math.max(8, Math.min(92, f * 100)) + '%';
+}
+(() => {
+  const el = $('scrub');
+  const fAt = e => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); };
+  el.addEventListener('pointerdown', e => { if (!anim || rec) return; scrubbing = true; el.classList.add('drag'); try { el.setPointerCapture(e.pointerId); } catch(err){} const f = fAt(e); scrubSet(f); scrubTip(f); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { const f = fAt(e); if (scrubbing){ scrubSet(f); } if (anim) scrubTip(f); });
+  const up = e => { if (!scrubbing) return; scrubbing = false; el.classList.remove('drag'); if (!anim) return;
+    const f = fAt(e); play({at:f * anim.tl.end, paused:anim.paused && !anim.done, freeZoom:anim.freeZoom}); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { scrubbing = false; el.classList.remove('drag'); });
+})();
+/* ---- zoom kilidi ---- */
+function zoomUI(){
+  const b = $('zoomBtn'), free = !!(anim && anim.freeZoom), panned = !!(anim && anim.freeZoom && anim.userPan);
+  b.setAttribute('aria-pressed', free); b.classList.toggle('panned', panned);
+  $('zoomLbl').textContent = panned ? 'Takibe dön' : free ? 'Zoom serbest' : 'Zoom kilitli';
+  b.title = panned ? 'Kamera tekrar hareket eden simgeyi takip etsin' : free ? 'Kamera yakınlığı yine kendisi seçsin' : 'Yakınlaştırmayı aç: parmakla ya da tekerlekle yakınlaştır, kamera takip etmeye devam eder';
+}
+$('zoomBtn').onclick = () => {
+  if (!anim) return;
+  if (anim.freeZoom && anim.userPan){ anim.userPan = false; anim.cam = null; }
+  else { anim.freeZoom = !anim.freeZoom; anim.userPan = false; if (!anim.freeZoom) anim.cam = null; }
+  zoomUI();
+  toast(anim.freeZoom ? (anim.userPan ? '' : 'Zoom serbest: yakınlaştır ya da uzaklaştır, kamera takip etmeye devam eder. Haritayı kaydırırsan takip bekler.') : 'Zoom kilitli: kamera yakınlığı kendisi ayarlar');
+};
+map.on('zoomstart', () => { if (anim) anim.zooming = true; });
+map.on('zoomend', () => { if (anim) anim.zooming = false; });
+map.on('dragstart', () => { if (anim && anim.freeZoom){ anim.userPan = true; zoomUI(); } });
 document.querySelector('.player .track').addEventListener('click', e => {
   if (!anim || rec) return;
   const r = document.querySelector('.player .bar').getBoundingClientRect();
   const f = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
-  play({at:f * anim.tl.end, paused:anim.paused && !anim.done});
+  play({at:f * anim.tl.end, paused:anim.paused && !anim.done, freeZoom:anim.freeZoom});
 });
 
 /* ---------- Medya oynatma ---------- */
