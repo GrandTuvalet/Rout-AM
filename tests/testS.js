@@ -50,6 +50,13 @@ const ev = (w, el, type, init = {}) => { const e = new w.Event(type, {bubbles:tr
     ok('Yerel köprü ile Fotoğraflar\'a kaydedilir', /\.mp4$/.test(saved || '') && /Camera Roll/.test($('toast').textContent), $('toast').textContent);
     $('dlg').querySelector('[data-a=share]').click(); await sleep(20);
     ok('Paylaş yerel paylaşım sayfasını açar', /\.mp4$/.test(sh || ''));
+    let sf = null; w.RotamNative.shareFile = (b, n) => { sf = n; return Promise.resolve(); };
+    $('dlg').hidden = true; w.__rotam.exportRotam && 0;
+    w.__rotam.deliverFile(new w.Blob(['x']), 'yedek.rotam'); await sleep(20);
+    const fb = [...$('dlg').querySelectorAll('button')].map(b => b.textContent);
+    ok('Uygulamada .rotam: Save to Files + Share, otomatik indirme yok', fb.includes('Save to Files') && fb.includes('Share') && $('dlgT').textContent === 'File ready', fb.join('|') + ' ' + $('dlgT').textContent);
+    $('dlg').querySelector('.btn-p').click(); await sleep(20);
+    ok('Dosyalar\'a kaydet yerel paylaşım sayfasını açar', sf === 'yedek.rotam');
     ok('Konsol hatası yok (yerel)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 300));
   }
   // ---- bilgisayar: otomatik kaydedilir ----
