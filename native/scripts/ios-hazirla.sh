@@ -36,6 +36,10 @@ pb "Delete :UIBackgroundModes" 2>/dev/null || true
 pb "Add :UIBackgroundModes array"
 pb "Add :UIBackgroundModes:0 string location"
 
+# Kilit ekranı kartı (Live Activity)
+pb "Delete :NSSupportsLiveActivities" 2>/dev/null || true
+pb "Add :NSSupportsLiveActivities bool true"
+
 # Dosyalar uygulamasında görünsün (yedekler için)
 pb "Delete :UIFileSharingEnabled" 2>/dev/null || true
 pb "Add :UIFileSharingEnabled bool true"

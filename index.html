@@ -4202,11 +4202,11 @@ const curLang = () => String((typeof LANG === 'string' && LANG) || document.docu
 const NT = {
   tr:{recT:'RoutAN · kayıt sürüyor', pauseT:'RoutAN · kayıt duraklatıldı', atStop:'{n}. duraktasın', onWay:'Yoldasın', onWayN:'Yoldasın · {n} durak', pausedB:'Devam etmek için dokun ya da basılı tut',
       stayT:'Burayı durak olarak ekleyelim mi?', stayB:'{min} dakikadır {d} m içinde duruyorsun.',
-      aPause:'Duraklat', aResume:'Devam et', aMark:'Durak ekle', aStop:'Durdur', aAdd:'Ekle', aSkip:'Yoksay',
+      aPause:'Duraklat', aResume:'Devam et', aMark:'Durak ekle', aStop:'Durdur', aAdd:'Ekle', aSkip:'Yoksay', pausedS:'Duraklatıldı', stopsL:'durak',
       bgT:'RoutAN rotanı kaydediyor', bgM:'Konumun kayıt için kullanılıyor', noPerm:'Konum izni yok. Ayarlar > RoutAN Dev > Konum’dan izin ver.'},
   en:{recT:'RoutAN · recording', pauseT:'RoutAN · recording paused', atStop:'You are at stop {n}', onWay:'On the way', onWayN:'On the way · {n} stops', pausedB:'Tap or long-press to resume',
       stayT:'Would you like to add this place as a stop?', stayB:'You have been within {d} m for {min} minutes.',
-      aPause:'Pause', aResume:'Resume', aMark:'Add stop', aStop:'Stop', aAdd:'Add', aSkip:'Dismiss',
+      aPause:'Pause', aResume:'Resume', aMark:'Add stop', aStop:'Stop', aAdd:'Add', aSkip:'Dismiss', pausedS:'Paused', stopsL:'stops',
       bgT:'RoutAN is recording your route', bgM:'Your location is used for recording', noPerm:'No location permission. Allow it in Settings > RoutAN Dev > Location.'}
 };
 const nt = (k, v = {}) => String((NT[curLang()] || NT.tr)[k] || NT.tr[k] || k).replace(/\{(\w+)\}/g, (m, x) => v[x] != null ? v[x] : '');
@@ -4226,6 +4226,7 @@ async function natNotifyPerm(){
   try { let p = await LN.checkPermissions(); if (p.display !== 'granted') p = await LN.requestPermissions(); return p.display === 'granted'; } catch(e){ return false; }
 }
 function natNote(opt = {}){
+  if (REC && REC.natRec){ if (opt.tag !== 'routan-stay') natRecSync(); return; }   /* kart ve durak bildirimi iOS tarafında */
   const LN = natP('LocalNotifications'); if (!LN || !REC) return;
   let n;
   if (opt.tag === 'routan-stay'){
@@ -4240,6 +4241,7 @@ function natNote(opt = {}){
   LN.removeDeliveredNotifications({notifications:[{id:n.id, title:'', body:''}]}).catch(() => {}).then(() => LN.schedule({notifications:[n]})).catch(() => {});
 }
 function natNoteClose(tag){
+  if (REC && REC.natRec && tag === 'routan-stay') natRecSync({clearPrompt:true});
   const LN = natP('LocalNotifications'); if (!LN) return;
   const ids = tag === 'routan-stay' ? [NAT_ID.stay] : tag === 'routan-rec' ? [NAT_ID.rec] : [NAT_ID.rec, NAT_ID.stay];
   const list = ids.map(id => ({id, title:'', body:''}));
@@ -4248,6 +4250,7 @@ function natNoteClose(tag){
 }
 /* Arka planda da çalışan GPS (iOS: mavi konum göstergesi çıkar) */
 function natWatch(){
+  if (natP('RoutanRecorder') && REC){ natRecStart(); return; }
   const BG = natP('BackgroundGeolocation');
   if (!BG || !REC){ if (navigator.geolocation) REC.watch = navigator.geolocation.watchPosition(onFix, onGeoErr, {enableHighAccuracy:true, maximumAge:0, timeout:30000}); return; }
   const rec = REC;
@@ -4261,6 +4264,52 @@ function natWatch(){
     if (loc) onFix({coords:{latitude:loc.latitude, longitude:loc.longitude, accuracy:loc.accuracy, speed:loc.speed}, timestamp:loc.time || Date.now()});
   });
   Promise.resolve(id).then(x => { if (REC === rec) rec.natWatch = x; else natUnwatch(x); });
+}
+/* Kilit ekranı kartlı kayıt (RoutanRecorder): konum ve durak algılama iOS tarafında, telefon kilitliyken de sürer.
+   Uygulama açıkken birikenler drain() ile alınır; kilit ekranı düğmeleri olay olarak gelir. */
+let natDrainT = null, natDraining = false;
+const natTexts = () => ({title:'RoutAN', onWay:nt('onWay'), atStop:nt('atStop', {n:'{n}'}), paused:nt('pausedS'), stayT:nt('stayT'), stayB:nt('stayB', {min:'{min}', d:'{d}'}),
+  pause:nt('aPause'), resume:nt('aResume'), mark:nt('aMark'), stop:nt('aStop'), add:nt('aAdd'), skip:nt('aSkip'), stopsL:nt('stopsL'), unit:UL(), miles:SET.unit === 'mi' ? '1' : '0'});
+function natRecState(){
+  const kept = recKept(), cur = recCurrent();
+  return {stops:kept.length + REC.marks.length, atStop:cur ? kept.indexOf(cur) + 2 : 0, dist:REC.dist, paused:!!REC.paused, pausedAt:REC.paused || 0, pausedMs:REC.pausedMs || 0,
+    diam:REC.rule.diam, min:REC.rule.min, notify:!!REC.notify, texts:natTexts()};
+}
+function natRecStart(){
+  const RR = natP('RoutanRecorder'); if (!RR || !REC) return;
+  REC.natRec = true;
+  RR.start({start:REC.start, ...natRecState()}).catch(() => {});
+  clearInterval(natDrainT); natDrainT = setInterval(() => { if (document.visibilityState === 'visible') natDrain(); }, 1500);
+}
+function natRecSync(extra = {}){
+  const RR = natP('RoutanRecorder'); if (!RR || !REC || !REC.natRec) return;
+  RR.update({...natRecState(), ...extra}).catch(() => {});
+}
+async function natDrain(){
+  const RR = natP('RoutanRecorder'); if (!RR || !REC || !REC.natRec || natDraining) return;
+  natDraining = true; let stopReq = false;
+  try {
+    const r = await RR.drain(); if (!REC) return;
+    const P = r.points || [], E = (r.events || []).slice().sort((a, b) => a.t - b.t);
+    const pz = REC.paused; REC.paused = 0;
+    P.forEach(p => onFix({coords:{latitude:p[0], longitude:p[1], accuracy:p[3], speed:p[4] >= 0 ? p[4] : null}, timestamp:p[2]}));
+    REC.paused = pz;
+    for (const e of E){
+      if (e.type === 'pause') recSetPaused(true, e.t);
+      else if (e.type === 'resume') recSetPaused(false, e.t);
+      else if (e.type === 'mark') REC.marks.push({lat:e.lat, lng:e.lng, t:e.t});
+      else if (e.type === 'stop') stopReq = true;
+      else if (e.type === 'ask' || e.type === 'add' || e.type === 'skip'){
+        let a = REC.asked.find(x => hav([x.lat, x.lng], [e.lat, e.lng]) < REC.rule.diam && Math.abs(x.t0 - e.t0) < REC.rule.min * 120000);
+        if (!a){ a = {lat:e.lat, lng:e.lng, t0:e.t0, ans:null}; REC.asked.push(a); }
+        if (e.type !== 'ask'){ a.ans = e.type; if (recAsking === a){ recAsking = null; $('rhAsk').hidden = true; } }
+        else if (a.ans == null && !recAsking && REC.pts.length) recAsk(a);
+      }
+    }
+    if (E.length || P.length){ recStore(); recDraw(); recHud(); recPersist(); }
+    if (E.length) natRecSync();
+  } catch(e){} finally { natDraining = false; }
+  if (stopReq) natStop();
 }
 function natUnwatch(id){ const BG = natP('BackgroundGeolocation'); if (BG && id) try { BG.removeWatcher({id}).catch(() => {}); } catch(e){} }
 async function natStop(){
@@ -4320,6 +4369,8 @@ if (NAT){
     else if (a === 'add' || a === 'skip') recAnswer(a, x.t0);
     else if (a === 'tap'){ try { if (MOB) openTakip(); } catch(e){} }
   });
+  { const RR = natP('RoutanRecorder'); if (RR) RR.addListener('changed', () => { if (document.visibilityState === 'visible') natDrain(); }); }
+  document.addEventListener('visibilitychange', () => { if (REC && REC.natRec && document.visibilityState === 'visible') natDrain(); });
   /* Uygulama öne gelince kilit ekranındaki durumu güncel tut */
   document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'visible') recHud(); });
   /* Açılış ekranı: sayfa çizilince yumuşakça kapanır (boş beyaz ekran görünmez) */
@@ -4370,10 +4421,10 @@ function recPauseBtn(){
   if (b.dataset.on !== String(on)){ b.dataset.on = String(on); b.innerHTML = on ? RESUME_IC : PAUSE_IC; b.title = lab; b.setAttribute('aria-label', lab); b.setAttribute('aria-pressed', String(on)); }
 }
 /* Duraklat / devam: duraklatılınca gelen konumlar kaydedilmez, aradaki yol mesafeye eklenmez */
-function recSetPaused(on){
+function recSetPaused(on, at = Date.now()){
   if (!REC || !!REC.paused === !!on) return;
-  if (on) REC.paused = Date.now();
-  else { REC.pausedMs = (REC.pausedMs || 0) + (Date.now() - REC.paused); REC.paused = 0; REC.anchor = null; }
+  if (on) REC.paused = at;
+  else { REC.pausedMs = (REC.pausedMs || 0) + Math.max(0, at - REC.paused); REC.paused = 0; REC.anchor = null; }
   recStore(); recHud(); recNoteStatus();
   toast(on ? 'Kayıt duraklatıldı' : 'Kayıt devam ediyor');
 }
@@ -4439,6 +4490,7 @@ function stopTracking(keep){
   if (!REC) return;
   if (REC.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(REC.watch);
   if (REC.natWatch) natUnwatch(REC.natWatch);
+  if (REC.natRec){ clearInterval(natDrainT); natDrainT = null; const RR = natP('RoutanRecorder'); if (RR) RR.stop().catch(() => {}); }
   clearInterval(recTimer); clearTimeout(recSaveT);
   try { wakeLock && wakeLock.release(); } catch(e){} wakeLock = null;
   if (!keep){ IDB.del('track:' + REC.id); try { localStorage.removeItem(REC_KEY); } catch(e){} }
@@ -4486,6 +4538,8 @@ async function resumeTracking(saved){
   REC.stays = detectStays(pts, {diam:REC.rule.diam, minMs:REC.rule.min * 60000});
 }
 async function finishTracking(){
+  if (!REC) return;
+  if (REC.natRec) await natDrain();
   if (!REC) return;
   const P = REC.pts;
   if (P.length < 2){
@@ -4596,7 +4650,7 @@ function recNoteStatus(){
   if (!REC) return;
   const kept = recKept(), cur = recCurrent(), n = kept.length + REC.marks.length;
   const head = cur ? `${kept.indexOf(cur) + 2}. duraktasın` : n ? `Yoldasın · ${n} durak` : 'Yoldasın';
-  if (NAT){ recNote('', '', {tag:'routan-rec', cur:cur ? kept.indexOf(cur) + 2 : 0, n}); return; }
+  if (NAT){ if (REC.natRec) natRecSync(); else recNote('', '', {tag:'routan-rec', cur:cur ? kept.indexOf(cur) + 2 : 0, n}); return; }
   recNote('RoutAN · kayıt sürüyor', `${head} · ${fmtKm(REC.dist)} ${UL()}`, {tag:'routan-rec', silent:true, renotify:false});
 }
 document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'hidden') recNoteStatus(); });

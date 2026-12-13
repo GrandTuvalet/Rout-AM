@@ -128,6 +128,50 @@ function capMock(w, log){
     }
     ok(tag + 'Konsol hatası yok', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
+  // ---- iPhone: kilit ekranı kartlı kayıt (RoutanRecorder) ----
+  {
+    const log = []; let M = null; const RRq = {points:[], events:[]}; let chg = null;
+    const {w, $, errs} = boot({mobile:true, pre: w => {
+      M = capMock(w, log);
+      w.Capacitor.Plugins.RoutanRecorder = {
+        start(o){ log.push(['rrStart', o]); return Promise.resolve({ok:true}); },
+        update(o){ log.push(['rrUpdate', o]); return Promise.resolve(); },
+        drain(){ const r = {points:RRq.points.splice(0), events:RRq.events.splice(0)}; return Promise.resolve(r); },
+        stop(){ log.push(['rrStop']); return Promise.resolve(); },
+        addListener(ev, cb){ chg = cb; return Promise.resolve({remove(){}}); }
+      };
+    }});
+    await sleep(700);
+    $('trackBtn').click(); await sleep(60);
+    { const nw = $('dlg').querySelector('input[name=target][value=new]'); if (nw) nw.checked = true; }
+    $('dlg').querySelector('select[name=min]').value = '10';
+    $('dlg').querySelector('.btn-p').click(); await sleep(80);
+    const st = (log.find(l => l[0] === 'rrStart') || [])[1];
+    ok('Kart: kayıt iOS tarafında başlar (arka plan GPS eklentisi kullanılmaz)', st && !log.some(l => l[0] === 'addWatcher'));
+    ok('Kart: kural ve metinler iletilir', st && st.diam === 100 && st.min === 10 && st.texts.pause === 'Duraklat' && st.texts.mark === 'Durak ekle' && st.texts.stop === 'Durdur' && st.texts.add === 'Ekle');
+    ok('Kart: eski durum bildirimi gönderilmez', !log.some(l => l[0] === 'schedule' && l[1].id === 7001));
+    const P = track();
+    RRq.points.push(...P.slice(0, 60).map(p => [p[0], p[1], p[2], 8, 1.2]));
+    chg(); await sleep(60);
+    ok('Kart: biriken konumlar uygulama açılınca alınır', parseFloat($('rhKm').textContent) > 0.3, $('rhKm').textContent);
+    const tP = P[60][2];
+    RRq.events.push({type:'pause', t:tP}, {type:'resume', t:tP + 120000});
+    RRq.points.push(...P.slice(60, 125).map(p => [p[0], p[1], p[2], 8, 1.2]));
+    RRq.events.push({type:'ask', lat:P[50][0], lng:P[50][1], t0:P[49][2], t:P[121][2]}, {type:'add', lat:P[50][0], lng:P[50][1], t0:P[49][2], t:P[122][2]});
+    RRq.events.push({type:'mark', lat:P[124][0], lng:P[124][1], t:P[124][2]});
+    chg(); await sleep(80);
+    ok('Kart: kilit ekranından duraklat/devam süreye işlenir (2 dk düşer)', w.JSON.parse(w.localStorage.getItem('routan-rec')).pausedMs === 120000);
+    ok('Kart: kilit ekranından "Ekle" cevabı kayda geçer, soru tekrar sorulmaz', $('rhAsk').hidden && w.JSON.parse(w.localStorage.getItem('routan-rec')).asked.some(a => a.ans === 'add'));
+    ok('Kart: kilit ekranından "Durak ekle" işlenir', w.JSON.parse(w.localStorage.getItem('routan-rec')).marks.length === 1);
+    const up = log.filter(l => l[0] === 'rrUpdate').pop();
+    ok('Kart: uygulama durumu karta geri yazılır (durak sayısı, mesafe)', up && up[1].stops >= 2 && up[1].dist > 300, up && JSON.stringify({s:up[1].stops, d:up[1].dist}));
+    RRq.events.push({type:'stop', t:Date.now()});
+    chg(); await sleep(120);
+    ok('Kart: "Durdur" bitirme sorusunu açar', !$('dlg').hidden && /Kaydı bitir|Finish recording/.test($('dlg').textContent));
+    $('dlg').querySelector('.btn-p').click(); await sleep(150);
+    ok('Kart: kayıt bitince iOS kaydedici durur', log.some(l => l[0] === 'rrStop'));
+    ok('Konsol hatası yok (kart)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
+  }
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
   console.log('TOPLAM', R.length, 'başarısız', R.filter(r => r[0] === 'FAIL').length);
   process.exit(R.some(r => r[0] === 'FAIL') ? 1 : 0);
