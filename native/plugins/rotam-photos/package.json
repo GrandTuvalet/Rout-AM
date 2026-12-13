@@ -1,0 +1,9 @@
+{
+  "name": "rotam-photos",
+  "version": "1.0.0",
+  "description": "Rotam: videoyu doğrudan Fotoğraflar'a (Film Rulosu) kaydeden küçük iOS eklentisi",
+  "main": "index.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "capacitor": { "ios": { "src": "ios" } }
+}

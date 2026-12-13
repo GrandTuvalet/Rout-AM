@@ -19,7 +19,10 @@ function capMock(w, log){
       cancel(o){ log.push(['cancel', o.notifications.map(x => x.id)]); return Promise.resolve(); },
       removeDeliveredNotifications(){ return Promise.resolve(); },
       addListener(ev, cb){ L[ev] = cb; return Promise.resolve({remove(){}}); }},
-    SplashScreen:{hide(o){ log.push(['splashHide', o]); return Promise.resolve(); }}
+    SplashScreen:{hide(o){ log.push(['splashHide', o]); return Promise.resolve(); }},
+    Filesystem:{writeFile(o){ log.push(['write', o.path, o.data.length]); return Promise.resolve(); }, appendFile(o){ log.push(['append', o.path, o.data.length]); return Promise.resolve(); }, getUri(o){ return Promise.resolve({uri:'file:///cache/' + o.path}); }},
+    Share:{share(o){ log.push(['share', o.files[0]]); return Promise.resolve({}); }},
+    RotamPhotos:{saveVideo(o){ log.push(['saveVideo', o.path]); return Promise.resolve({saved:true}); }}
   };
   w.Capacitor = {isNativePlatform:() => true, getPlatform:() => 'ios', Plugins:plugins};
   return {fix:p => wcb && wcb({latitude:p[0], longitude:p[1], accuracy:8, speed:1.2, time:p[2]}), deny:() => wcb && wcb(null, {code:'NOT_AUTHORIZED'}), act:(actionId, extra = {}) => L.localNotificationActionPerformed({actionId, notification:{id:1, extra}})};
@@ -105,6 +108,21 @@ function capMock(w, log){
     M.act('stop'); await sleep(80);
     $('dlg').querySelector('.btn-p').click(); await sleep(150);
     ok(tag + 'Bitirince GPS izleyicisi kapanır ve bildirimler kalkar', log.some(l => l[0] === 'removeWatcher' && l[1] === 'w1') && log.some(l => l[0] === 'cancel' && l[1].includes(7001)));
+    if (lang === 'tr'){
+      const X = w.__rotam, q = '1080';
+      const big = new w.Blob([new Uint8Array(7 * 1024 * 1024 + 5)], {type:'video/mp4'});
+      X.vxDone({blob:big, q, ext:'mp4', W:1080, H:1920, fps:30, ms:20000, mode:'wc', br:8e6});
+      await sleep(20);
+      const btn = [...$('dlg').querySelectorAll('button')];
+      ok('Video: İndir yok; Film Rulosuna kaydet ve Paylaş var', !btn.some(b => /İndir/.test(b.textContent)) && btn.some(b => b.dataset.a === 'nsave' && /Film Rulosuna kaydet/.test(b.textContent)) && btn.some(b => b.dataset.a === 'nshare'));
+      btn.find(b => b.dataset.a === 'nsave').click(); await sleep(300);
+      const wr = log.filter(l => l[0] === 'write' || l[0] === 'append');
+      ok('Video önbelleğe parça parça yazılır (7 MB → 3 parça)', wr.length === 3 && wr[0][0] === 'write', JSON.stringify(wr));
+      ok('Film Rulosuna kaydet: Fotoğraflar eklentisi çağrılır', log.some(l => l[0] === 'saveVideo' && /^file:\/\/\/cache\/rotam-export\/.+\.mp4$/.test(l[1])));
+      btn.find(b => b.dataset.a === 'nshare').click(); await sleep(200);
+      ok('Paylaş: iOS paylaşım sayfası açılır, dosya ikinci kez yazılmaz', log.some(l => l[0] === 'share') && log.filter(l => l[0] === 'write').length === 1);
+      btn.find(b => b.dataset.a === 'close').click(); await sleep(20);
+    }
     ok(tag + 'Konsol hatası yok', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
