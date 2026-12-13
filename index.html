@@ -2,7 +2,8 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15171b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -62,6 +63,12 @@ try { if ((JSON.parse(localStorage.getItem('rotam-settings')) || {}).logo === 'm
 
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+/* Uygulama hissi: sayfa yakınlaştırılmaz, arayüz yazıları seçilmez, uzun basınca bağlam menüsü/önizleme açılmaz, çift dokunma yakınlaştırmaz.
+   Yazı alanları (input, textarea) seçilebilir ve kopyalanabilir kalır; harita kendi yakınlaştırmasını yapar. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable="true"],.selectable{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,a,svg{-webkit-user-drag:none;user-drag:none}
 html{font-synthesis-weight:none}
 body{background:var(--map-bg);color:var(--ink);font:400 14px/1.45 var(--body);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
@@ -1045,11 +1052,17 @@ const I18N_EN = {
   'Harita karoları yüklenemedi. İnternetini kontrol et ya da başka harita görünümü seç.':'Map tiles failed to load. Check your connection or choose another map view.',
   'Bu tarayıcı video üretemiyor. Güncel Chrome, Edge ya da Safari kullan.':'This browser can\'t make videos. Use an up-to-date Chrome, Edge or Safari.',
   'Video kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.':'The video library failed to load. Check your internet connection.',
-  'Video oluşturulamadı: {s}':'The video could not be created: {s}', 'Video indirildi':'Video downloaded', 'Video hazır':'Video ready', 'Video hazır (.{s})':'Video ready (.{s})',
+  'Video oluşturulamadı: {s}':'The video could not be created: {s}', 'Video indirildi':'Video downloaded', 'Video hazır':'Video ready', 'Video hazır (.{s})':'Video ready (.{s})', 'Video kaydedildi (.{s})':'Video saved (.{s})',
   'Bu tarayıcı hızlı kodlamayı desteklemediği için video gerçek zamanlı kaydedildi.':'This browser doesn\'t support fast encoding, so the video was recorded in real time.',
   'Teknik: harita {s}':'Technical: map {s}', 'kare kare kodlama':'frame-by-frame encoding', 'gerçek zamanlı kayıt':'real-time recording', 'sabit kalite':'constant quality',
   'uyarlanır, en çok {s}':'adaptive, up to {s}', 'hedef {s}':'target {s}', 'gerçek {s}':'actual {s}', 'H.265 olmadı, H.264 kullanıldı':'H.265 failed, H.264 used',
   'Paylaş':'Share', 'Kapat':'Close', 'Tekrar indir':'Download again', 'İndir':'Download',
+  'Video kaydedildi':'Video saved', 'Dosya kaydedildi':'File saved', 'Tekrar kaydet':'Save again', 'Cihaza kaydet':'Save to device', 'Film Rulosuna kaydet':'Save to Camera Roll',
+  'Video Film Rulosuna kaydedildi':'Video saved to Camera Roll', 'Dosyalar\'a kaydet':'Save to Files',
+  'Video kaydedilemedi. iPhone Ayarlar\'ında bu uygulamaya Fotoğraflar izni ver.':'The video couldn\'t be saved. Allow Photos access for this app in iPhone Settings.',
+  'Video kaydedilemedi. Tekrar dene ya da Paylaş\'ı kullan.':'The video couldn\'t be saved. Try again or use Share.',
+  'Açılan menüde “Videoyu Kaydet”e dokun':'Tap “Save Video” in the menu that opens',
+  'Açılan menüde <b>Videoyu Kaydet</b>\'e dokununca video Film Rulosuna gider. <b>Paylaş</b> ile mesaj, Instagram ya da başka bir uygulamaya gönderebilirsin.':'Tap <b>Save Video</b> in the menu that opens to put the video in your Camera Roll. Use <b>Share</b> to send it to Messages, Instagram or any other app.',
   /* GPS kaydı */
   'Başlangıç':'Start', 'Bitiş':'Finish', 'Durak çapı':'Stop radius', 'Durak sayılsın':'Counts as a stop after', '{n} dk (önerilen)':'{n} min (recommended)',
   'Burada {s}':'Here for {s}', 'durak sayıldı':'counted as a stop', 'durak sayılmıyor':'not counted as a stop', '{s} sonra durak sorarım':'I\'ll ask about a stop in {s}',
@@ -1215,6 +1228,17 @@ const i18nObs = new MutationObserver(recs => {
 function i18nApply(){ document.documentElement.lang = LANG; i18nWalk(document.body); document.title = tt('Rotam'); }
 i18nApply();
 i18nObs.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:I18N_ATTRS});
+/* ---------- Uygulama hissi: arayüzde sayfa yakınlaştırma, bağlam menüsü ve sürükle-bırak kapalı ----------
+   Harita (#frame) kendi parmak/tekerlek yakınlaştırmasını yapar; yazı alanlarında seçme, kopyalama, yapıştırma açık kalır. */
+const inField = el => !!(el && el.closest && el.closest('input,textarea,[contenteditable="true"],.selectable'));
+const inMap = el => !!(el && el.closest && el.closest('#frame'));
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive:false}));
+document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1 && !inMap(e.target)) e.preventDefault(); }, {passive:false});
+document.addEventListener('wheel', e => { if (e.ctrlKey && !inMap(e.target)) e.preventDefault(); }, {passive:false});
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '0'].includes(e.key) && matchMedia('(display-mode: standalone)').matches) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (!inField(e.target)) e.preventDefault(); });
+document.addEventListener('dragstart', e => { if (e.target && e.target.closest && e.target.closest('img,a') && !e.target.closest('[draggable="true"]')) e.preventDefault(); });
+document.addEventListener('selectstart', e => { if (!inField(e.target)) e.preventDefault(); });
 let uid = 0;
 const newId = p => p + Date.now().toString(36) + (++uid).toString(36);
 /* Kullanıcı ayarları (Ayarlar ekranı) */
@@ -2895,7 +2919,7 @@ async function startRecording(){
     a.href = URL.createObjectURL(new Blob(chunks, {type:mimeType || 'video/webm'}));
     a.download = `${slug(S.title)}.${ext}`;
     document.body.appendChild(a); a.click(); a.remove();
-    toast(`Video indirildi (.${ext})`);
+    toast(`Video kaydedildi (.${ext})`);
   };
   track.addEventListener('ended', () => { if (rec) cancelRecording(); });
   document.body.classList.add('recording');
@@ -3941,21 +3965,32 @@ function vxDone(out){
   const file = window.File ? new File([out.blob], name, {type:out.blob.type}) : null;
   const canShare = !!(file && navigator.canShare && navigator.share && (() => { try { return navigator.canShare({files:[file]}); } catch(e){ return false; } })());
   const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
-  const auto = !isMobile();
+  /* Telefonda: "Film Rulosuna kaydet" (uygulamada doğrudan Fotoğraflar'a; tarayıcıda paylaşım sayfasından "Videoyu Kaydet") + "Paylaş".
+     Bilgisayarda video kendiliğinden kaydedilir. */
+  const nat = !!(window.RotamNative && typeof window.RotamNative.saveVideo === 'function');
+  const phone = isMobile() || nat || (matchMedia('(pointer:coarse)').matches && canShare);
+  const auto = !phone;
   if (auto) download();
-  w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Video indirildi' : 'Video hazır'}</h3>
+  const saveLbl = phone && (nat || canShare) ? 'Film Rulosuna kaydet' : phone ? 'Cihaza kaydet' : 'Tekrar kaydet';
+  const saveRoll = async () => {
+    if (nat){ try { await window.RotamNative.saveVideo(out.blob, name); toast('Video Film Rulosuna kaydedildi'); } catch(e){ toast(e && e.message === 'denied' ? 'Video kaydedilemedi. iPhone Ayarlar\'ında bu uygulamaya Fotoğraflar izni ver.' : 'Video kaydedilemedi. Tekrar dene ya da Paylaş\'ı kullan.'); } return; }
+    if (canShare){ toast('Açılan menüde “Videoyu Kaydet”e dokun'); navigator.share({files:[file]}).catch(() => {}); return; }
+    download();
+  };
+  w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Video kaydedildi' : 'Video hazır'}</h3>
     <p><b>${esc(name)}</b><br>${out.W}×${out.H} · ${out.fps} fps${out.codec ? ' · ' + out.codec : ''} · ${fmtClock(out.ms)} · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB</p>
     ${out.mode === 'mr' ? '<p class="hint">Bu tarayıcı hızlı kodlamayı desteklemediği için video gerçek zamanlı kaydedildi.</p>' : ''}
     <p class="hint vx-diag">Teknik: harita ${esc(out.map || '?')} · ${out.mode === 'wc' ? 'kare kare kodlama' : 'gerçek zamanlı kayıt'} · ${out.brMode === 'quantizer' ? 'sabit kalite' : (out.adapt ? 'uyarlanır, en çok ' : 'hedef ') + ((out.br || 0) / 1e6).toFixed(1) + ' Mbps'} · gerçek ${(out.blob.size * 8 / Math.max(1, out.ms) / 1e3).toFixed(1)} Mbps${out.hevcFailed ? ' · H.265 olmadı, H.264 kullanıldı' : ''}</p>
-    <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
+    ${phone && canShare && !nat ? '<p class="hint">Açılan menüde <b>Videoyu Kaydet</b>\'e dokununca video Film Rulosuna gider. <b>Paylaş</b> ile mesaj, Instagram ya da başka bir uygulamaya gönderebilirsin.</p>' : ''}
+    <div class="dlg-a">${canShare || (nat && window.RotamNative.shareVideo) ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${saveLbl}</button></div></div>`;
   const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
   const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } };
   document.addEventListener('keydown', key, true);
   w.onclick = e => {
     const b = e.target.closest('[data-a]');
     if (!b){ if (e.target === w) close(); return; }
-    if (b.dataset.a === 'dl') download();
-    else if (b.dataset.a === 'share') navigator.share({files:[file], title:S.title || 'Rotam'}).catch(() => {});
+    if (b.dataset.a === 'dl') auto ? download() : saveRoll();
+    else if (b.dataset.a === 'share'){ if (nat && window.RotamNative.shareVideo) window.RotamNative.shareVideo(out.blob, name, S.title || 'Rotam').catch(() => {}); else navigator.share({files:[file], title:S.title || 'Rotam'}).catch(() => {}); }
     else close();
   };
   toast(`Video hazır (.${out.ext})`);
@@ -4747,19 +4782,23 @@ function deliverFile(blob, name, done){
     const f = new File([blob], name, {type}); try { if (navigator.canShare({files:[f]})){ file = f; canShare = true; break; } } catch(e){}
   }
   const download = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); done && done('dl'); };
-  const auto = !isMobile();
+  /* iPhone uygulamasında <a download> çalışmaz: yerel paylaşım sayfası (Dosyalar'a kaydet / Paylaş) kullanılır */
+  const nat = !!(window.RotamNative && typeof window.RotamNative.shareFile === 'function');
+  const natShare = () => window.RotamNative.shareFile(blob, name, name).then(() => done && done('share')).catch(() => {});
+  const auto = !isMobile() && !nat;
   if (auto) download();
-  w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Dosya indirildi' : 'Dosya hazır'}</h3>
+  w.innerHTML = `<div class="dlg glass" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT">${auto ? 'Dosya kaydedildi' : 'Dosya hazır'}</h3>
     <p><b>${esc(name)}</b><br>${mb < 0.1 ? '&lt;0,1' : (mb < 10 ? mb.toFixed(1) : Math.round(mb))} MB</p>
     <p class="hint">Bu dosyayı Rotam'da <b>İçe aktar</b> ile açabilirsin. Telefonda “Dosyalar”a ya da buluta kaydetmen yeterli.</p>
-    <div class="dlg-a">${canShare ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar indir' : 'İndir'}</button></div></div>`;
+    <div class="dlg-a">${canShare || nat ? '<button class="btn-s" data-a="share">Paylaş</button>' : ''}<button class="btn-s" data-a="close">Kapat</button><button class="btn-p" data-a="dl">${auto ? 'Tekrar kaydet' : nat ? 'Dosyalar\'a kaydet' : 'Cihaza kaydet'}</button></div></div>`;
   const close = () => { w.hidden = true; w.innerHTML = ''; w.onclick = null; document.removeEventListener('keydown', key, true); setTimeout(() => URL.revokeObjectURL(url), 60000); };
   const key = e => { if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); } };
   document.addEventListener('keydown', key, true);
   w.onclick = e => {
     const b = e.target.closest('[data-a]');
     if (!b){ if (e.target === w) close(); return; }
-    if (b.dataset.a === 'dl') download();
+    if (nat && b.dataset.a !== 'close') natShare();
+    else if (b.dataset.a === 'dl') download();
     else if (b.dataset.a === 'share') navigator.share({files:[file], title:name}).then(() => done && done('share')).catch(() => {});
     else close();
   };
@@ -5187,7 +5226,7 @@ function applyLogo(now){
   if ($('favIc')) $('favIc').href = L0.fav; if ($('touchIc')) $('touchIc').href = L0.touch;
 }
 applyLogo(true);
-Object.assign(window.__rotam || (window.__rotam = {}), {applyLogo, vxMark});
+Object.assign(window.__rotam || (window.__rotam = {}), {applyLogo, vxMark, vxDone, deliverFile});
 const sel = (id, val, opts) => `<select data-set="${id}">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 const pick = (id, label, val, opts, sub) => { const cur = (opts.find(([v]) => String(v) === String(val)) || opts[0])[1]; return `<label class="sp-row"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="val">${cur}</span>${sel(id, val, opts)}</label>`; };
 const tog = (id, label, on, sub) => `<label class="sp-row"><span>${label}${sub ? `<small>${sub}</small>` : ''}</span><span class="sw"><input type="checkbox" data-set="${id}" ${on ? 'checked' : ''}><i></i></span></label>`;
