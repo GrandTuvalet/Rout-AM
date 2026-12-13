@@ -95,7 +95,7 @@ function leftovers(d){
     await sleep(80);
     ok('Kayıt göstergesi İngilizce', /Rec/.test($('recHud').textContent) && leftovers(d).length === 0, leftovers(d).slice(0, 6).join(' | '));
     $('trackBtn').click(); await sleep(120);
-    ok('Kaydı bitir penceresi İngilizce', /Finish recording/.test($('dlg').textContent) && /stops<\/b> found|stops found/.test($('dlg').textContent + $('dlg').innerHTML) && leftovers(d).length === 0, leftovers(d).slice(0, 6).join(' | ') || $('dlg').textContent.slice(0, 300));
+    ok('Kaydı bitir penceresi İngilizce', /Finish recording/.test($('dlg').textContent) && /We found .*stops/.test($('dlg').textContent + $('dlg').innerHTML) && leftovers(d).length === 0, leftovers(d).slice(0, 6).join(' | ') || $('dlg').textContent.slice(0, 300));
     ok('Konsol hatası yok (örnek ve takip)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
   R.forEach(r => console.log(r[0] + ' | ' + r[1] + (r[2] ? ' → ' + String(r[2]).slice(0, 600) : '')));

@@ -70,8 +70,8 @@ function synth(){
     await sleep(1700);
     ok('Kayıt yerelde saklanır', !!w.localStorage.getItem('routan-rec'));
     $('rhEnd').click(); await sleep(60);
-    ok('Bitir özeti durak sayısı gösterir', /durak bulundu/.test($('dlg').textContent), $('dlg').querySelector('p').textContent);
-    [...$('dlg').querySelectorAll('button')].find(b => /rotaya/i.test(b.textContent)).click(); await sleep(400);
+    ok('Bitir özeti durak sayısı gösterir', /durak bulduk/.test($('dlg').textContent) && /gözden geçir/.test($('dlg').textContent), $('dlg').querySelector('p').textContent);
+    [...$('dlg').querySelectorAll('button')].find(b => b.textContent === 'Hayır').click(); await sleep(400);
     ok('Kayıt kapandı', $('recHud').hidden && !d.body.classList.contains('tracking') && cleared && !w.localStorage.getItem('routan-rec'));
     const rows = d.querySelectorAll('.station');
     ok('Yeni gezi duraklarla açıldı', rows.length >= 5, rows.length + ' durak');

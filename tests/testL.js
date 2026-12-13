@@ -41,9 +41,9 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
     ok('Otomatik tema', !d.documentElement.dataset.theme && !w.localStorage.getItem('routan-theme'));
     set('min', '5'); await sleep(20);
     ok('GPS kuralı saklanır', JSON.parse(w.localStorage.getItem('routan-rec-rule')).min === 5);
-    set('defMode', 'bike'); set('open', 'last'); set('keepAwake', false); set('bkDays', '0'); await sleep(20);
+    set('defMode', 'bike'); set('open', 'last'); set('bkDays', '0'); await sleep(20);
     const S = JSON.parse(w.localStorage.getItem('routan-settings'));
-    ok('Ayarlar saklanır', S.defMode === 'bike' && S.open === 'last' && S.keepAwake === false && S.bkDays === 0, JSON.stringify(S));
+    ok('Ayarlar saklanır', S.defMode === 'bike' && S.open === 'last' && S.bkDays === 0, JSON.stringify(S));
     set('dur', '60'); await sleep(20);
     ok('Hareket süresi animasyona geçer ve saklanır', $('dur').value === '60' && S && JSON.parse(w.localStorage.getItem('routan-settings')).anim.dur === 60);
     set('vq', '720'); await sleep(20);
@@ -85,8 +85,8 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
     $('rhbMark').click(); await sleep(20);
     ok('Burayı durak yap', /işaretlendi/.test($('toast').textContent));
     $('rhbEnd').click(); await sleep(60);
-    const sv = [...$('dlg').querySelectorAll('button')].find(b => /Kaydet ve rotaya ekle/.test(b.textContent));
-    ok('Bitir: kaydet / devam / sil seçenekleri', !!sv && /Kayda devam/.test($('dlg').textContent) && /Sil/.test($('dlg').textContent));
+    const sv = [...$('dlg').querySelectorAll('button')].find(b => b.textContent === 'Hayır');
+    ok('Bitir: tek karar (gözden geçir evet/hayır) + devam / sil', !!sv && /Evet, gözden geçir/.test($('dlg').textContent) && /Kayda devam/.test($('dlg').textContent) && /Sil/.test($('dlg').textContent));
     sv.click(); await sleep(400);
     const names = [...d.querySelectorAll('.st-name')].map(i => i.value);
     ok('Kayıt rotaya eklendi, takip kapandı', cleared && $('recHud').hidden && !d.body.classList.contains('takip') && names[0] === 'Piazza Maggiore' && names.length >= 3, names.join(' | '));
