@@ -23,7 +23,7 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
   {
     const mob = html.slice(html.indexOf('/* ---------- Telefon ---------- */'));
     ok('Mobilde "mobil görünüm" (Sunum) düğmesi gizli', /#presentBtn\{display:none!important\}|#presentBtn\{display:none/.test(mob) || /,#presentBtn\{display:none!important\}/.test(mob));
-    ok('Mobilde alt çubuk, harita seçici ve ipucu gizli', /\.mapctl,\.foot,\.find-acts label,\.drag-hint/.test(mob));
+    ok('Mobilde alt çubuk ve ipucu gizli', /\.foot,\.find-acts label,\.drag-hint/.test(mob));
     ok('Atıf ekranın en altında (leaflet-bottom 0)', /\.leaflet-bottom\{bottom:0\}/.test(mob) && !/leaflet-bottom\{bottom:calc\(var\(--sheet-h\)/.test(html));
     ok('Menü yaylanarak açılır, öğeler sırayla belirir', /\.dropm\.open\{opacity:1;transform:none/.test(html) && /var\(--k,0\) \* 28ms/.test(html) && !/ladSwing/.test(html));
   }

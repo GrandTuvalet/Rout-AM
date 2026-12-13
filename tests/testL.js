@@ -29,7 +29,7 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
     $('homeBtn').click(); await sleep(80);
     ok('Geri düğmesi ana ekrana döner', d.body.classList.contains('v-home') && /Roma/.test($('hmLast').textContent), w.history.state && w.history.state.rv);
     $('hmSet').click(); await sleep(30);
-    ok('Ayarlar açılır', d.body.classList.contains('v-settings') && $('spBody').querySelectorAll('.sp-box').length === 7, $('spBody').querySelectorAll('.sp-box').length + ' grup');
+    ok('Ayarlar açılır', d.body.classList.contains('v-settings') && $('spBody').querySelectorAll('.sp-box').length === 6, $('spBody').querySelectorAll('.sp-box').length + ' grup');
     const sb = $('spBody');
     const set = (k, v) => { const x = sb.querySelector(`[data-set="${k}"]`); if (x.type === 'checkbox') x.checked = v; else x.value = v; x.dispatchEvent(new w.Event('change', {bubbles:true})); };
     set('unit', 'mi'); await sleep(20);
@@ -112,7 +112,7 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
     ok('Bilgisayarda da ana ekranla açılır', d.body.classList.contains('v-home') && !!$('home') && !!$('setPg'));
     $('hmLast').querySelector('[data-open]').click(); await sleep(40);
     ok('Bilgisayarda da + ve menü', !!$('addTile') && !!$('menuBtn') && w.history.state.rv === 'editor');
-    ok('Alt düğme satırı (taşan) gizli', /\.mapctl,\.foot\{display:none!important\}/.test(d.documentElement.outerHTML));
+    ok('Alt düğme satırı (taşan) gizli', /\.foot\{display:none!important\}/.test(d.documentElement.outerHTML));
     ok('Konsol hatası yok (bilgisayar)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));

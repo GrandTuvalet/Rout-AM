@@ -52,6 +52,31 @@ const fs = require('fs'), path = require('path');
   ok('Pasif seçici menü açmaz', !d.querySelector('.csm'));
   ok('Konsol hatası yok', A.errs.length === 0, A.errs.slice(0, 2).join(' | ').slice(0, 300));
 
+  /* harita stili rota ekranında; ayarlarda harita grubu yok */
+  ok('Harita stili seçicisi üst çubukta (sayfada, harita köşesinde değil)', !!A.$('tileSel') && A.$('tileSel').closest('.mapctl').parentElement === d.body);
+  ok('Ayarlarda harita stili satırı yok', !A.$('spBody').querySelector('select[data-set="tile"]'));
+  const tm = A.$('spBody').querySelector('select[data-set="trackMap"]');
+  ok('Kayıt haritası ayarı GPS kaydı grubunda', !!tm && /Kayıt sırasında harita/.test(tm.closest('.sp-row').textContent));
+  ok('Harita stili ana ekranda/ayarlarda gizli, rota ekranında görünür', /body\.v-home \.mapctl,body\.takip \.mapctl[^{]*\{opacity:0;pointer-events:none\}/.test(html));
+
+  /* Venedik örneği: karışık ulaşım; eski dokunulmamış örnek yükseltilir, elle değiştirilen geziye dokunulmaz */
+  const X = A.w.__rotam;
+  const VEN = ['Tronchetto','San Giorgio Maggiore','San Zaccaria','Arsenale','Libreria Acqua Alta','Palazzo Bembo','Campo Santo Stefano','Santa Maria della Salute','Zattere','Ponte degli Scalzi','Piazzale Roma','Tronchetto'];
+  const oldTrip = (id, modes) => ({v:4, id, title:'Venedik, 12 Ekim', stops:VEN.map((n, i) => ({id:id + i, name:n, lat:45.43 + i * .001, lng:12.33, note:'', media:[], out:i < 11 ? {mode:modes[i], vias:[], free:false} : undefined}))});
+  const oldModes = VEN.slice(1).map((_, i) => i < 2 ? 'vaporetto' : 'walk');
+  const mine = oldModes.slice(); mine[3] = 'bike';
+  const store = JSON.stringify({current:'o1', trips:[oldTrip('o1', oldModes), oldTrip('o2', mine)]});
+  const B = boot({store}); await sleep(700);
+  await sleep(800); const db = () => JSON.parse(B.w.localStorage.getItem('rotam-trips-v1'));
+  const tr = id => db().trips.find(t => t.id === id);
+  const ms = t => t.stops.slice(0, 11).map(s => s.out.mode);
+  ok('Eski dokunulmamış Venedik örneği karışık ulaşıma yükselir', ms(tr('o1')).includes('gondola') && ms(tr('o1')).includes('traghetto') && ms(tr('o1')).includes('cable') && ms(tr('o1'))[0] === 'vaporetto', ms(tr('o1')).join(','));
+  ok('Kullanıcının değiştirdiği geziye dokunulmaz', ms(tr('o2')).join() === mine.join(), ms(tr('o2')).join(','));
+  const C = boot({store:B.w.localStorage.getItem('rotam-trips-v1')}); await sleep(700);
+  await sleep(800); const mc = JSON.parse(C.w.localStorage.getItem('rotam-trips-v1')).trips.map(t => t.stops.slice(0, 11).map(s => s.out.mode).join());
+  ok('Yeniden açılışta ulaşım şekilleri aynen kalır (yürüyüşe dönmez)', mc[0] === ms(tr('o1')).join() && mc[1] === mine.join());
+  ok('Konsol hatası yok (örnek)', B.errs.length === 0 && C.errs.length === 0, B.errs.concat(C.errs).slice(0, 2).join(' | ').slice(0, 300));
+
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
   const bad = R.filter(r => r[0] === 'FAIL').length;
   console.log('TOPLAM', R.length, 'başarısız', bad);
