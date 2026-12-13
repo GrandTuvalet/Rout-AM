@@ -59,6 +59,12 @@ const fs = require('fs'), path = require('path');
   ok('Kayıt haritası ayarı GPS kaydı grubunda', !!tm && /Kayıt sırasında harita/.test(tm.closest('.sp-row').textContent));
   ok('Harita stili ana ekranda/ayarlarda gizli, rota ekranında görünür', /body\.v-home \.mapctl,body\.takip \.mapctl[^{]*\{opacity:0;pointer-events:none\}/.test(html));
 
+  /* renkli harita / uydu: cam paneller koyulaşır */
+  { const t = A.$('tileSel'); t.value = 'vrenk'; t.dispatchEvent(new A.w.Event('change', {bubbles:true})); await sleep(30);
+    ok('Renkli haritada camlar koyulaşır (okunur yazı)', d.documentElement.dataset.busyMap === '1' && /@media \(prefers-color-scheme: dark\)\{:root\[data-busy-map\]:not\(\[data-theme="light"\]\)\{--glass:rgba\(14,16,20,\.9\)/.test(html));
+    t.value = 'vsade'; t.dispatchEvent(new A.w.Event('change', {bubbles:true})); await sleep(30);
+    ok('Sade haritada normal cam', !d.documentElement.dataset.busyMap); }
+
   /* arşivlenen stiller: listede yok, kodda duruyor; eski seçim en yakın stile taşınır */
   ok('Arşivlenen stiller kodda duruyor', ['sade', 'renk', 'osm', 'topo'].every(id => A.w.__rotam.TILE_SOURCES.some(t => t.id === id && t.arch)));
   { const T = boot({pre:w => w.localStorage.setItem('rotam-tiles2', 'topo')}); await sleep(500);

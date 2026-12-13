@@ -759,6 +759,11 @@ body.anim-on .menu-btn,body.anim-on .home-btn{opacity:0;pointer-events:none}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .th .tl[data-look="sade"],:root:not([data-theme="light"]) .th .tl[data-look="renk"],:root:not([data-theme="light"]) .th .tl[data-look="osm"]{filter:invert(1) hue-rotate(180deg) grayscale(.6) brightness(.8) contrast(.92)}}
 :root[data-ui-map][data-theme="dark"]{--glass:rgba(20,22,27,.86);--glass-strong:rgba(22,24,29,.94)}
 :root[data-ui-map][data-theme="light"]{--glass:rgba(250,250,252,.88);--glass-strong:rgba(252,252,253,.95)}
+/* renkli harita / uydu üstünde camlar daha koyu (sistem teması koyuyken de) */
+:root[data-busy-map][data-theme="dark"]{--glass:rgba(14,16,20,.9);--glass-strong:rgba(16,18,23,.96)}
+@media (prefers-color-scheme: dark){:root[data-busy-map]:not([data-theme="light"]){--glass:rgba(14,16,20,.9);--glass-strong:rgba(16,18,23,.96)}}
+:root[data-busy-map][data-theme="light"]{--glass:rgba(250,250,252,.9);--glass-strong:rgba(252,252,253,.96)}
+@media (prefers-color-scheme: light){:root[data-busy-map]:not([data-theme="dark"]){--glass:rgba(250,250,252,.9);--glass-strong:rgba(252,252,253,.96)}}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
@@ -1173,7 +1178,10 @@ function glFallback(why){
 /* Panel rengi haritaya uysun: açık renkli haritada koyu panel, uyduda açık panel; sade harita temayla birlikte değişir */
 const UI_FOR_MAP = {vrenk:'dark', renk:'dark', osm:'dark', topo:'dark', sat:'light'};
 function baseTheme(){ try { return localStorage.getItem('rotam-theme') || ''; } catch(e){ return ''; } }
+const BUSY_MAP = {vrenk:1, renk:1, osm:1, topo:1, sat:1};   /* renkli/karışık zeminli haritalar: cam paneller koyulaşır, yazı okunur kalır */
 function applyAutoUI(){
+  const id0 = TILE_SOURCES[tileIdx].id;
+  if (BUSY_MAP[id0]) document.documentElement.dataset.busyMap = '1'; else delete document.documentElement.dataset.busyMap;
   if (document.body && document.body.classList.contains('takip')) return;
   const de = document.documentElement, want = (SET.uiAuto === true && UI_FOR_MAP[TILE_SOURCES[tileIdx].id]) || baseTheme();
   if (want && want !== baseTheme()) de.dataset.uiMap = '1'; else delete de.dataset.uiMap;
