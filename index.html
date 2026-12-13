@@ -832,6 +832,10 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
 .rv-row span{display:grid;min-width:0}.rv-row b{font:600 14px var(--body);color:var(--ink)}.rv-row small{font:500 12px var(--mono);color:var(--ink-3)}
 .rv-row.fixed{opacity:.7;cursor:default}
 .rv-row:has(input:not(:checked)){opacity:.45}.rv-row:has(input:not(:checked)) b{text-decoration:line-through}
+.hm-try{display:flex;align-items:center;gap:9px;margin:26px auto 0;height:38px;padding:0 16px 0 7px;border-radius:999px;border:1px solid var(--hair);background:var(--fill);color:var(--ink-2);font:600 13px var(--body);cursor:pointer;transition:transform .18s,background .2s}
+.hm-try i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff}
+.hm-try svg{width:16px;height:16px}
+.hm-try:hover,.hm-try:active{background:var(--fill-2);color:var(--ink)}.hm-try:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -869,7 +873,7 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
     <label class="chip" for="importFile">İçe aktar<input id="importFile" type="file" accept=".routan,.rotam,.json,application/zip,application/json" multiple hidden></label>
     <button class="chip" id="sampleBtn">Venedik örneği</button>
     <button class="chip" id="themeBtn">Tema</button>
-    <span class="ver" id="appVer" title="Sürüm">RoutAN v0.4.1</span>
+    <span class="ver" id="appVer" title="Sürüm">RoutAN v0.5</span>
   </div>
 </aside>
 
@@ -900,7 +904,7 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
     <div id="hmLast"></div>
     <div class="hm-lbl" id="hmAllL">Rotaların</div>
     <div class="hm-list" id="hmList"></div>
-    <button class="hm-link" id="hmSample">Venedik örneğini ekle</button>
+    <button class="hm-try" id="hmSample"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-1 3-6 7-6s4-5 9-6" stroke-dasharray="3 3"/><circle cx="4" cy="18" r="1.8" fill="currentColor"/><path d="M17 4.5l3 1.5-1.5 3"/></svg></i><span>Venedik örneğini dene</span></button>
   </div>
 </section>
 
@@ -987,7 +991,7 @@ const I18N_EN = {
   'Dışa aktar':'Export', 'İçe aktar':'Import', 'Venedik örneği':'Venice sample', 'Tema':'Theme', 'Harita':'Map', 'Bu rotayı paylaş':'Share this route',
   'Ayarlar':'Settings', 'Rotayı sil':'Delete route', 'Bitti':'Done', 'Kayıt sürüyor':'Recording', 'Yeni rota':'New route',
   'Haritada planla ya da GPS ile kaydet':'Plan on the map or record with GPS', 'Son rotana devam et':'Continue your last route', 'Rotaların':'Your routes',
-  'Venedik örneğini ekle':'Add the Venice sample', 'Geri':'Back', 'Zoom kilitli':'Zoom locked', 'Zoom serbest':'Zoom free', 'Takibe dön':'Follow again',
+  'Venedik örneğini ekle':'Add the Venice sample', 'Venedik örneğini dene':'Try the Venice example', 'Geri':'Back', 'Zoom kilitli':'Zoom locked', 'Zoom serbest':'Zoom free', 'Takibe dön':'Follow again',
   'Oynatmaya hazır':'Ready to play', 'Medya açık':'Media on', 'Medya kapalı':'Media off', 'Animasyon':'Animation', 'Hareket süresi':'Travel time',
   '{n} sn':'{n} s', 'Fotoğraf başına':'Per photo', 'Video en fazla':'Video up to', 'Sonuna kadar':'Full length', 'Medya stili':'Media style',
   'Polaroid deste':'Polaroid stack', 'Sinema':'Cinema', 'Video sesi':'Video sound', 'Kamera takip etsin':'Camera follows', 'Sunum kadrajı':'Presentation frame',
@@ -5303,7 +5307,6 @@ function renderHome(){
   $('hmLast').innerHTML = `<button class="hm-last" data-open="${last.id}"><span class="th">${thumbSVG(last, Math.min(840, Math.max(300, $('home').clientWidth - 40 || 360)), innerWidth > 760 ? 240 : 150)}</span><span class="tx"><span><b>${esc(last.title || 'Adsız rota')}</b><small>${tripMeta(last)}</small></span><span class="hm-go">Devam et</span></span></button>`;
   $('hmAllL').hidden = !others.length;
   $('hmList').innerHTML = others.map(t => `<div class="hm-card" role="button" tabindex="0" data-open="${t.id}"><span class="th">${thumbSVG(t, 64, 64)}</span><span class="tx"><b>${esc(t.title || 'Adsız rota')}</b><small>${tripMeta(t)}</small></span><button class="hm-more" data-more="${t.id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button></div>`).join('');
-  $('hmSample').hidden = DB.trips.some(t => /Venedik/.test(t.title || ''));
   recHome();
 }
 function recHome(){
@@ -5330,7 +5333,8 @@ $('home').addEventListener('click', e => {
 });
 $('hmRec').onclick = () => { const t = REC && DB.trips.find(x => x.id === REC.tripId); if (t && t !== S) openTrip(t); openTakip(); };
 $('hmSet').onclick = () => go('settings');
-$('hmSample').onclick = () => { const t = sampleTrip(); DB.trips.unshift(t); openTrip(t); toast('Venedik örneği eklendi'); renderHome(); };
+/* Merak uyandıran küçük bağlantı: örnek zaten varsa onu açar, yoksa ekleyip açar */
+$('hmSample').onclick = () => { let t = DB.trips.find(x => x.sampleV); if (!t){ t = sampleTrip(); DB.trips.unshift(t); toast('Venedik örneği eklendi'); } openTrip(t); renderHome(); };
 $('hmNew').onclick = () => openSheet('Yeni rota', [
   {icon:IC.plan, label:'Haritada planla', sub:'Durakları ara ya da haritadan seç', fn:() => {
     const t = {v:4, id:newId('t'), title:'', stops:[], segs:[]}; DB.trips.unshift(t); openTrip(t); go('editor'); setSheet('half');
@@ -5399,7 +5403,6 @@ function renderSettings(){
       act('import', 'Yedekten geri yükle', '.routan dosyası seç'),
       act('gpx', 'GPX içe aktar')]),
     grp('Hakkında', [
-      act('sample', 'Venedik örneğini ekle'),
       act('wipe', 'Tüm verileri sil', 'Rotalar, fotoğraflar ve ayarlar bu cihazdan silinir', 'danger')]),
     `<div class="sp-ver"><img class="sp-logo" src="${logoSrc()}" alt="RoutAN logosu" width="60" height="46">${esc($('appVer').textContent)}</div>`
   ].join('');
@@ -5446,7 +5449,6 @@ $('spBody').addEventListener('click', async e => {
   if (a === 'backup') exportRoutan('backup');
   if (a === 'import') $('importFile').click();
   if (a === 'gpx') $('gpxFile').click();
-  if (a === 'sample'){ const t = sampleTrip(); DB.trips.unshift(t); openTrip(t); toast('Venedik örneği eklendi'); }
   if (a === 'wipe'){
     const c = await askDialog({title:'Tüm veriler silinsin mi?', body:'<p>Bütün rotaların, fotoğrafların, kayıtların ve ayarların bu cihazdan silinir. Önce yedek almanı öneririm.</p>',
       buttons:[{label:'Vazgeç', value:'no'}, {label:'Önce yedekle', value:'bk'}, {label:'Hepsini sil', value:'yes', danger:true}]});

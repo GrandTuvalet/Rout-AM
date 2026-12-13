@@ -47,6 +47,14 @@ function synth(){
     set('logo', 'mor'); await sleep(20);
     ok('Marka rengi: mor logo seçilince vurgu renkleri değişir', de.dataset.logo === 'mor');
     ok('Ana düğmeler logo renklerinde (düz siyah/beyaz değil)', /\.hm-new,\.hm-go,\.dlg-a \.btn-p[^{]*\{background:var\(--brand\)/.test(html) && /:root\[data-logo="mor"\]\{--b1:/.test(html));
+    ok('Venedik örneği ayarlarda yok', !sp.querySelector('[data-act="sample"]') && !/Venedik|Venice/.test(sp.textContent));
+    w.dispatchEvent(new w.PopStateEvent('popstate', {state:{rv:'home'}})); await sleep(30);
+    const hs = $('hmSample'), n0 = JSON.parse(w.localStorage.getItem('routan-trips-v1') || '{"trips":[]}').trips.length;
+    ok('Ana ekranda "Venedik örneğini dene"', !!hs && !hs.hidden && /Venedik örneğini dene|Try the Venice example/.test(hs.textContent));
+    hs.click(); await sleep(60);
+    w.dispatchEvent(new w.PopStateEvent('popstate', {state:{rv:'home'}})); await sleep(30);
+    $('hmSample').click(); await sleep(60);
+    { const T = JSON.parse(w.localStorage.getItem('routan-trips-v1')).trips; ok('Örnek bir kez eklenir, tekrar dokununca aynısı açılır', T.filter(t => t.sampleV).length === 1, T.length + ''); }
     ok('Konsol hatası yok (ayarlar)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 300));
   }
   // ---- kayıt bitince tek karar ----

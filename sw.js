@@ -1,7 +1,7 @@
 /* RoutAN service worker: test amaçlı PWA. Uygulama kabuğu çevrimdışı açılır.
    Sayfa önce ağdan alınır (yeni sürüm hemen gelir), ağ yoksa önbellekten.
    Harita karoları, yol bulma ve adres arama önbelleğe alınmaz. */
-const V = 'routan-v7';   /* ad: RoutAN */
+const V = 'routan-v8';   /* ad: RoutAN */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png', './icons/favicon.ico', './icons/logo-mavi.png', './icons/logo-mor.png', './icons/logo-tek-renk.png', './icons/favicon-64-mor.png', './icons/apple-touch-icon-mor.png'];
 const LIBS = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com)\//;
 
