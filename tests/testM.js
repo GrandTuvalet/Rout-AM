@@ -19,6 +19,10 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
   ok('Önizlemede harita karoları var', /<image href="https:\/\/server\.arcgisonline\.com/.test($('hmLast').innerHTML) && /<polyline/.test($('hmLast').innerHTML));
   const tile = v => { const t = $('tileSel'); t.value = v; t.dispatchEvent(new w.Event('change', {bubbles:true})); };
   tile('vrenk'); await sleep(30);
+  ok('Varsayılan: panel sistem temasında kalır (haritaya göre değişmez)', !d.documentElement.dataset.theme);
+  $('hmSet').click(); await sleep(30);
+  { const u = $('spBody').querySelector('[data-set="uiAuto"]'); ok('"Panel rengi haritaya uysun" varsayılan kapalı', u && !u.checked); u.checked = true; u.dispatchEvent(new w.Event('change', {bubbles:true})); await sleep(20); }
+  tile('vsade'); await sleep(20); tile('vrenk'); await sleep(30);
   ok('Renkli (açık) haritada panel koyu', d.documentElement.dataset.theme === 'dark');
   tile('sat'); await sleep(30);
   ok('Uyduda panel açık', d.documentElement.dataset.theme === 'light');

@@ -76,7 +76,7 @@ function fakes(){
     ok('Açık temada positron stili', lay && /styles\/positron$/.test(lay.options.style), lay && lay.options.style);
     ok('Piksel oranı en fazla 2', lay && lay.options.pixelRatio <= 2);
     ok('Görünüm etiketi vec', d.getElementById('map').dataset.look === 'vec');
-    ok('Seçicide vektör ve eski karo seçenekleri', [...$('tileSel').options].map(o => o.value).join(',') === 'vsade,vrenk,sade,renk,sat,osm,topo');
+    ok('Seçicide sadece Sade, Renkli ve Uydu', [...$('tileSel').options].map(o => o.value).join(',') === 'vsade,vrenk,sat');
     ok('OpenFreeMap atfı', /OpenFreeMap/.test(d.querySelector('.leaflet-control-attribution').textContent));
     /* Kamera eşlemesi: Leaflet yakınlığı - 1, merkez aynı */
     const P = {x:136.5, y:91.2}, cc = R0.glCam({z:14.5, p:P});

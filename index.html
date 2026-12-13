@@ -526,7 +526,7 @@ body.recording .recdot{display:block}
   body.sheet-full .player,body.sheet-full .caption,body.sheet-full .banner{opacity:0;pointer-events:none}
   body.present{--player-b:calc(16px + var(--sab))}
   /* Sade ekran: araçlar merdiven menüsüne taşındı */
-  .mapctl,.foot,.find-acts label,.drag-hint,#presentBtn{display:none!important}
+  .foot,.find-acts label,.drag-hint,#presentBtn{display:none!important}
   .wordmark{display:none}
   .leaflet-bottom{bottom:0}
   .leaflet-bottom.leaflet-right{right:0;left:0;display:flex;justify-content:flex-end;pointer-events:none}
@@ -712,7 +712,7 @@ body.takip .toast{bottom:auto;top:calc(var(--sat) + 14px)}
 .menu-btn[aria-expanded="true"] .ic-x{opacity:1;transform:none}
 .menu-btn[aria-expanded="true"] .ic-dots{opacity:0;transform:rotate(90deg) scale(.6)}
 .menu-btn.due::after{content:"";position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--danger)}
-.mapctl,.foot{display:none!important}
+.foot{display:none!important}
 body.present .menu-btn,body.present .dropm,body.present .home-btn{display:none}
 body.anim-on .menu-btn,body.anim-on .home-btn{opacity:0;pointer-events:none}
 @media (max-width:760px){
@@ -759,10 +759,23 @@ body.anim-on .menu-btn,body.anim-on .home-btn{opacity:0;pointer-events:none}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .th .tl[data-look="sade"],:root:not([data-theme="light"]) .th .tl[data-look="renk"],:root:not([data-theme="light"]) .th .tl[data-look="osm"]{filter:invert(1) hue-rotate(180deg) grayscale(.6) brightness(.8) contrast(.92)}}
 :root[data-ui-map][data-theme="dark"]{--glass:rgba(20,22,27,.86);--glass-strong:rgba(22,24,29,.94)}
 :root[data-ui-map][data-theme="light"]{--glass:rgba(250,250,252,.88);--glass-strong:rgba(252,252,253,.95)}
+/* renkli harita / uydu üstünde camlar daha koyu (sistem teması koyuyken de) */
+:root[data-busy-map][data-theme="dark"]{--glass:rgba(14,16,20,.9);--glass-strong:rgba(16,18,23,.96)}
+@media (prefers-color-scheme: dark){:root[data-busy-map]:not([data-theme="light"]){--glass:rgba(14,16,20,.9);--glass-strong:rgba(16,18,23,.96)}}
+:root[data-busy-map][data-theme="light"]{--glass:rgba(250,250,252,.9);--glass-strong:rgba(252,252,253,.96)}
+@media (prefers-color-scheme: light){:root[data-busy-map]:not([data-theme="dark"]){--glass:rgba(250,250,252,.9);--glass-strong:rgba(252,252,253,.96)}}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
 
+
+/* Harita stili: rota ekranında üstte, menü düğmesinin solunda cam hap */
+.mapctl{position:fixed;top:calc(var(--sat) + 12px);right:66px;z-index:1110;height:46px;border-radius:999px;display:flex;align-items:center;max-width:calc(100vw - 140px);transition:opacity .25s var(--ease)}
+.mapctl::before{content:"";position:absolute;left:15px;top:50%;width:17px;height:17px;transform:translateY(-50%);pointer-events:none;background:currentColor;color:var(--ink);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z'/%3E%3Cpath d='M9 4v13.5M15 6.5V20'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z'/%3E%3Cpath d='M9 4v13.5M15 6.5V20'/%3E%3C/svg%3E") center/contain no-repeat}
+.mapctl select{height:100%;min-width:0;max-width:100%;padding:0 34px 0 40px;font:600 13px var(--body);text-overflow:ellipsis;white-space:nowrap}
+.mapctl::after{right:17px}
+@media (min-width:761px){.mapctl{top:16px;right:72px}}
+body.v-home .mapctl,body.takip .mapctl,body.anim-on .mapctl,body.sheet-full .mapctl,body.v-settings .mapctl{opacity:0;pointer-events:none}
 /* Açılır menüler: yerel liste yerine cam menü (select görünür kalır, tıklama menüyü açar) */
 select{pointer-events:none}
 select:not(.sp-row select){cursor:pointer}
@@ -819,7 +832,7 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
     <label class="chip" for="importFile">İçe aktar<input id="importFile" type="file" accept=".rotam,.json,application/zip,application/json" multiple hidden></label>
     <button class="chip" id="sampleBtn">Venedik örneği</button>
     <button class="chip" id="themeBtn">Tema</button>
-    <span class="ver" id="appVer" title="Sürüm">Rotam v0.3</span>
+    <span class="ver" id="appVer" title="Sürüm">Rotam v0.3.1</span>
   </div>
 </aside>
 
@@ -990,12 +1003,15 @@ const VENICE = [
   ['Zattere',45.4296,12.3263,'Gün batımı'],['Ponte degli Scalzi',45.4413,12.3222,'Akşam ışıkları'],
   ['Piazzale Roma',45.4383,12.3187,''],['Tronchetto',45.4413,12.3063,'Dönüş']
 ];
+/* örnekte yürüyüş dışında: tekne, gondol, traghetto, People Mover */
+const VENICE_MODES = ['vaporetto', 'vaporetto', 'walk', 'walk', 'gondola', 'walk', 'traghetto', 'walk', 'walk', 'walk', 'cable'];
 function sampleTrip(){
   const stops = VENICE.map(([name, lat, lng, note]) => ({id:newId('s'), name, lat, lng, note, media:[]}));
   const segs = stops.slice(1).map(() => ({mode:'walk', vias:[], free:false}));
   segs[0] = {mode:'vaporetto', free:false, vias:[[45.4372,12.3096],[45.4318,12.3150],[45.4298,12.3232],[45.4284,12.3330],[45.4288,12.3398]]};
   segs[1] = {mode:'vaporetto', free:false, vias:[[45.4318,12.3428]]};
-  return {v:4, id:newId('t'), title:'Venedik, 12 Ekim', stops, segs};
+  VENICE_MODES.forEach((m, i) => { if (m && i > 1) segs[i] = {mode:m, vias:i === 6 ? [[45.4321,12.3327]] : [], free:false}; });
+  return {v:4, id:newId('t'), title:'Venedik, 12 Ekim', sampleV:2, stops, segs};
 }
 
 /* ---------- Kayıt: geziler localStorage'da, medya IndexedDB'de ---------- */
@@ -1008,6 +1024,23 @@ if (!DB || !Array.isArray(DB.trips) || !DB.trips.length){
   first.id = first.id || newId('t');
   DB = {current:first.id, trips:[first]};
 }
+/* Eski Venedik örneği (sadece ilk iki yol tekne, gerisi yürüyüş) hiç değiştirilmemişse yeni karışık ulaşımlı örneğe yükselt.
+   Kullanıcının elle değiştirdiği bir gezide ulaşım şekillerine asla dokunulmaz. */
+function upgradeSample(t){
+  if (!t || t.sampleV >= 2 || t.title !== 'Venedik, 12 Ekim' || !Array.isArray(t.stops) || t.stops.length !== VENICE.length) return false;
+  if (!t.stops.every((s, i) => s.name === VENICE[i][0] && !(s.media && s.media.length))) return false;
+  const modeOf = i => t.stops[i].out ? t.stops[i].out.mode : (t.segs && t.segs[i] && t.segs[i].mode);
+  const old = VENICE.slice(1).map((_, i) => i < 2 ? 'vaporetto' : 'walk');
+  if (!old.every((m, i) => modeOf(i) === m)) { t.sampleV = 2; return false; }
+  const fresh = sampleTrip();
+  VENICE_MODES.forEach((m, i) => {
+    if (m === old[i]) return;
+    const o = t.stops[i].out || (t.segs && t.segs[i]); if (!o) return;
+    o.mode = m; o.vias = fresh.segs[i].vias; o.geom = null; o.dist = null; o.min = null; o.warn = '';
+  });
+  t.sampleV = 2; return true;
+}
+if (DB.trips.map(upgradeSample).some(Boolean)) setTimeout(() => save(), 0);
 let S = DB.trips.find(t => t.id === DB.current) || DB.trips[0];
 let activeSeg = -1, clickAdd = false, saveTimer = null;
 /* Her durak kendi çıkış yolculuğunu taşır (stop.out: nasıl ayrıldın). Sıra değişse, durak gizlense ya da silinse
@@ -1089,15 +1122,19 @@ const OFM_ATTR = '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy
 const TILE_SOURCES = [
   {id:'vsade', ad:'Sade (vektör)', vec:'positron', dark:'dark', fb:'sade', attr:OFM_ATTR},
   {id:'vrenk', ad:'Renkli (vektör)', vec:'liberty', fb:'renk', attr:OFM_ATTR},
-  {id:'sade', ad:'Sade (eski karo)', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
-  {id:'renk', ad:'Renkli (eski karo)', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
+  {id:'sade', ad:'Sade (eski karo)', arch:true, url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
+  {id:'renk', ad:'Renkli (eski karo)', arch:true, url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', max:19, attr:ESRI},
   {id:'sat',  ad:'Uydu', url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', max:19, attr:'Tiles &copy; Esri, Maxar, Earthstar Geographics'},
-  {id:'osm',  ad:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'},
-  {id:'topo', ad:'Topografik', url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max:17, sub:'abc', attr:'&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'}
+  {id:'osm',  ad:'OpenStreetMap', arch:true, url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max:19, attr:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'},
+  {id:'topo', ad:'Topografik', arch:true, url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max:17, sub:'abc', attr:'&copy; OpenStreetMap, SRTM | &copy; OpenTopoMap'}
 ];
+/* arch: listede görünmez (arşiv). Eski karolar vektör haritanın görünmez yedeği olarak kalır; OSM ve Topografik ileride geri açılabilir.
+   Dizideki sıra değişmez: kayıtlı takip ekranları stil numarasıyla saklanıyor. */
+const TILE_LIST = TILE_SOURCES.filter(t => !t.arch);
+const TILE_ARCH_TO = {sade:'vsade', renk:'vrenk', osm:'vrenk', topo:'vrenk'};
 const TILE_KEY = 'rotam-tiles2';   /* vektör denemesi: ilk açılışta vektör harita gelsin */
 let tiles, tileIdx = 0, tileErrors = 0, tilePicked = false;
-try { const k = TILE_SOURCES.findIndex(t => t.id === localStorage.getItem(TILE_KEY)); if (k >= 0){ tileIdx = k; tilePicked = true; } } catch(e){}
+try { let id = localStorage.getItem(TILE_KEY); if (TILE_ARCH_TO[id]){ id = TILE_ARCH_TO[id]; localStorage.setItem(TILE_KEY, id); } const k = TILE_SOURCES.findIndex(t => t.id === id); if (k >= 0){ tileIdx = k; tilePicked = true; } } catch(e){}
 
 /* ---------- Vektör harita (MapLibre GL + OpenFreeMap) ----------
    Harita resim karosu değil veri olarak gelir; yollar ve yazılar her karede o anki yakınlıkta ve
@@ -1141,9 +1178,12 @@ function glFallback(why){
 /* Panel rengi haritaya uysun: açık renkli haritada koyu panel, uyduda açık panel; sade harita temayla birlikte değişir */
 const UI_FOR_MAP = {vrenk:'dark', renk:'dark', osm:'dark', topo:'dark', sat:'light'};
 function baseTheme(){ try { return localStorage.getItem('rotam-theme') || ''; } catch(e){ return ''; } }
+const BUSY_MAP = {vrenk:1, renk:1, osm:1, topo:1, sat:1};   /* renkli/karışık zeminli haritalar: cam paneller koyulaşır, yazı okunur kalır */
 function applyAutoUI(){
+  const id0 = TILE_SOURCES[tileIdx].id;
+  if (BUSY_MAP[id0]) document.documentElement.dataset.busyMap = '1'; else delete document.documentElement.dataset.busyMap;
   if (document.body && document.body.classList.contains('takip')) return;
-  const de = document.documentElement, want = (SET.uiAuto !== false && UI_FOR_MAP[TILE_SOURCES[tileIdx].id]) || baseTheme();
+  const de = document.documentElement, want = (SET.uiAuto === true && UI_FOR_MAP[TILE_SOURCES[tileIdx].id]) || baseTheme();
   if (want && want !== baseTheme()) de.dataset.uiMap = '1'; else delete de.dataset.uiMap;
   if ((de.dataset.theme || '') === want) return;
   if (want) de.dataset.theme = want; else delete de.dataset.theme;
@@ -1173,7 +1213,7 @@ function setTiles(){
   tiles = L.tileLayer(src.url, {maxZoom:20, maxNativeZoom:src.max, subdomains:src.sub || 'abc', attribution:src.attr, keepBuffer:4});
   tiles.on('tileerror', () => {
     if (++tileErrors === 6 && !tilePicked){
-      tileIdx = (tileIdx + 1) % TILE_SOURCES.length; toast(`Harita yüklenmedi, ${TILE_SOURCES[tileIdx].ad} deneniyor`); setTiles(); syncTileSel();
+      { const L0 = TILE_LIST, c = L0.indexOf(TILE_SOURCES[tileIdx]); tileIdx = TILE_SOURCES.indexOf(L0[(c + 1) % L0.length]); } toast(`Harita yüklenmedi, ${TILE_SOURCES[tileIdx].ad} deneniyor`); setTiles(); syncTileSel();
     }
   });
   tiles.on('tileload', () => { tileErrors = 0; });
@@ -1184,7 +1224,7 @@ function themeTiles(){ const s = TILE_SOURCES[tileIdx]; if (s.vec && s.dark && t
 function syncTileSel(){ const s = $('tileSel'); if (s) s.value = TILE_SOURCES[tileIdx].id; }
 const TileCtl = L.Control.extend({options:{position:'topright'}, onAdd(){
   const d = L.DomUtil.create('div', 'mapctl glass');
-  d.innerHTML = `<select id="tileSel" aria-label="Harita görünümü">${TILE_SOURCES.map(t => `<option value="${t.id}">${t.ad}</option>`).join('')}</select>`;
+  d.innerHTML = `<select id="tileSel" aria-label="Harita görünümü">${TILE_LIST.map(t => `<option value="${t.id}">${t.ad}</option>`).join('')}</select>`;
   L.DomEvent.disableClickPropagation(d);
   d.firstChild.onchange = e => { tileIdx = TILE_SOURCES.findIndex(t => t.id === e.target.value); tilePicked = true;
     try { localStorage.setItem(TILE_KEY, e.target.value); } catch(err){} setTiles(); };
@@ -1192,6 +1232,7 @@ const TileCtl = L.Control.extend({options:{position:'topright'}, onAdd(){
 }});
 const LegendCtl = L.Control.extend({options:{position:'topright'}, onAdd(){ const d = L.DomUtil.create('div', 'legend glass'); d.id = 'legend'; L.DomEvent.disableClickPropagation(d); return d; }});
 new TileCtl().addTo(map);
+document.body.appendChild(document.querySelector('.mapctl'));   /* harita köşesinden çıkar: üst çubukta sabit durur */
 L.control.zoom({position:'topright'}).addTo(map);
 document.querySelector('.leaflet-control-zoom').classList.add('glass');
 new LegendCtl().addTo(map);
@@ -4568,7 +4609,7 @@ $('doneAdd').onclick = () => { setClickAdd(false); banner(''); renderAll(); if (
 
 /* ---- yumuşak menü (sağ üst) ---- */
 function syncDrop(){
-  $('dmTiles').innerHTML = TILE_SOURCES.map(t => `<button data-tile="${t.id}" aria-pressed="${t === TILE_SOURCES[tileIdx]}">${esc(t.ad)}</button>`).join('');
+  $('dmTiles').innerHTML = TILE_LIST.map(t => `<button data-tile="${t.id}" aria-pressed="${t === TILE_SOURCES[tileIdx]}">${esc(t.ad)}</button>`).join('');
   [...$('dropm').children].forEach((c, k) => c.style.setProperty('--k', k));
   $('menuBtn').classList.toggle('due', $('exportBtn').classList.contains('due'));
 }
@@ -4710,19 +4751,17 @@ function renderSettings(){
     grp('Genel', [
       pick('open', 'Açılış ekranı', SET.open, [['home', 'Ana ekran'], ['last', 'Son rota']], 'Kayıt sürüyorsa her zaman takip ekranı açılır'),
       pick('theme', 'Tema', themeVal(), [['auto', 'Otomatik'], ['light', 'Açık'], ['dark', 'Koyu']]),
-      tog('uiAuto', 'Panel rengi haritaya uysun', SET.uiAuto !== false, 'Açık renkli haritada koyu, uyduda açık panel'),
+      tog('uiAuto', 'Panel rengi haritaya uysun', SET.uiAuto === true, 'Açık renkli haritada koyu, uyduda açık panel'),
       pick('unit', 'Birim', SET.unit, [['km', 'Kilometre'], ['mi', 'Mil']]),
       pick('logo', 'Uygulama logosu', SET.logo, [['mavi', 'Mavi (ana)'], ['mor', 'Mor (Vice City)']], 'Ana ekranda, tarayıcı sekmesinde ve “Ana ekrana ekle”de kullanılır')]),
-    grp('Harita', [
-      pick('tile', 'Harita stili', TILE_SOURCES[tkSaved ? tkSaved.tile : tileIdx].id, TILE_SOURCES.map(t => [t.id, t.ad])),
-      pick('trackMap', 'Takip ekranında', SET.trackMap, [['dark', 'Koyu sade harita'], ['same', 'Seçili harita']])]),
     grp('Rota', [
       pick('defMode', 'Varsayılan ulaşım', SET.defMode, Object.entries(MODES).map(([k, m]) => [k, m.ad]), 'Yeni eklenen ilk yol bu şekilde başlar')]),
     grp('GPS kaydı', [
       pick('diam', 'Durak çapı', recRule.diam, [[50, '50 m'], [100, '100 m'], [200, '200 m']]),
       pick('min', 'En az bekleme', recRule.min, [[3, '3 dk'], [5, '5 dk'], [10, '10 dk (önerilen)'], [15, '15 dk']], 'Bu kadar kalınan yer durak olur'),
       tog('notify', 'Durak bildirimi', localStorage.getItem('rotam-rec-notify') !== '0', '“Burayı durak olarak ekle?” sorusu'),
-      tog('keepAwake', 'Ekranı açık tut', SET.keepAwake, 'Kilitlenince iPhone konumu durdurur')]),
+      tog('keepAwake', 'Ekranı açık tut', SET.keepAwake, 'Kilitlenince iPhone konumu durdurur'),
+      pick('trackMap', 'Kayıt sırasında harita', SET.trackMap, [['dark', 'Koyu sade harita'], ['same', 'Rota ekranındaki harita']], 'GPS kaydı tam ekrandayken')]),
     grp('Video ve animasyon', [
       pick('vq', 'Video kalitesi', vxPrefs.q, Object.entries(VX_Q).map(([v, Q]) => [v, Q.ad])),
       pick('vr', 'Video kadrajı', vxPrefs.r, Object.entries(VX_R).map(([v, R0]) => [v, R0.ad])),
