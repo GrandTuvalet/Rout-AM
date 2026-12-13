@@ -40,7 +40,7 @@ async function importFile(w, $, file){
     const z = lastZip();
     ok('Yedek .rotam üretildi', z && z.size > 100, z && z.size);
     const a = [...d.querySelectorAll('a')].pop();
-    ok('Masaüstünde otomatik indirildi', !$('dlg').hidden && /Dosya indirildi/.test($('dlg').textContent) && /rotam-yedek-\d{4}-\d\d-\d\d\.rotam/.test($('dlg').textContent));
+    ok('Masaüstünde otomatik indirildi', !$('dlg').hidden && /Dosya kaydedildi/.test($('dlg').textContent) && /rotam-yedek-\d{4}-\d\d-\d\d\.rotam/.test($('dlg').textContent));
     const bk = JSON.parse(w.localStorage.getItem('rotam-backup') || '{}');
     ok('Yedek zamanı ve imzası kaydedildi', bk.at > 0 && bk.sig, JSON.stringify(bk));
     ok('Yedek sonrası nokta kalktı', !$('exportBtn').classList.contains('due'));
@@ -130,9 +130,9 @@ async function importFile(w, $, file){
     const {d, w, $, errs} = boot({mobile:true, store:own(), pre:env(w => Object.defineProperty(w.navigator, 'userAgent', {value:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', configurable:true}))}); await sleep(600);
     ok('iOS: dosya seçicide uzantı kısıtı yok', !$('importFile').hasAttribute('accept'));
     $('exportBtn').click(); await sleep(60); btn(d, 'Tümünü yedekle').click(); await sleep(300);
-    ok('Telefonda “Dosya hazır” + İndir', /Dosya hazır/.test($('dlg').textContent) && btn(d, 'İndir'));
+    ok('Telefonda “Dosya hazır” + Cihaza kaydet', /Dosya hazır/.test($('dlg').textContent) && btn(d, 'Cihaza kaydet'));
     ok('İndirmeden yedek sayılmaz', !w.localStorage.getItem('rotam-backup'));
-    btn(d, 'İndir').click(); await sleep(30);
+    btn(d, 'Cihaza kaydet').click(); await sleep(30);
     ok('İndir sonrası yedek kaydedildi', !!w.localStorage.getItem('rotam-backup'));
     ok('Konsol hatası yok (telefon)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }

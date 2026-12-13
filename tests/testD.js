@@ -46,7 +46,7 @@ function fakes(opt = {}){
     }
   };
 }
-const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Video (hazır|indirildi)$/.test(($('dlgT') || {}).textContent || '')) await sleep(5); return n < max; };
+const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Video (hazır|kaydedildi)$/.test(($('dlgT') || {}).textContent || '')) await sleep(5); return n < max; };
 
 (async () => {
   const R = []; const ok = (n, c, i = '') => R.push([c ? 'PASS' : 'FAIL', n, i]);
@@ -83,7 +83,7 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
     ok('Durak adı ve başlık çizildi', L.texts.some(t => /Tronchetto/.test(t)) && L.texts.some(t => /Venedik/.test(t)));
     ok('Altyazı: ulaşım şekli ve son durak', L.texts.some(t => /VAPORETTO/.test(t)) && L.texts.some(t => /SON DURAK/.test(t)));
     const a = w.__vxA;
-    ok('Masaüstünde dosya indirilir', /indirildi/.test($('dlgT').textContent) && w.document.querySelector('#dlg .btn-p').textContent === 'Tekrar indir');
+    ok('Masaüstünde dosya kaydedilir', /kaydedildi/.test($('dlgT').textContent) && w.document.querySelector('#dlg .btn-p').textContent === 'Tekrar kaydet');
     ok('Dosya adı ve bilgi', /venedik-12-ekim-1080p\.mp4/.test(d.querySelector('#dlg p b').textContent) && /1920×1080 · 60 fps/.test(d.querySelector('#dlg p').textContent), d.querySelector('#dlg p').textContent);
     ok('Tercih kaydedildi', JSON.parse(w.localStorage.getItem('rotam-export')).q === '1080');
     d.querySelector('#dlg [data-a="close"]').click(); await sleep(10);
