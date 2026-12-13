@@ -56,6 +56,11 @@ function capMock(w, log){
     ok('Elle durak ekleme çalışır', $('rhN').textContent === '1');
     ok('Konsol hatası yok (web)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
+  {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+    const q = src.slice(src.indexOf('async function quickTrack('), src.indexOf('async function quickTrack(') + 900);
+    ok('Hızlı başlatta (ana ekran / + menü) uygulama bildirim izni alır', /if \(NAT\) notify = .*natNotifyPerm\(\)/.test(q));
+  }
   // ---- iPhone (Capacitor) ----
   for (const lang of ['tr', 'en']){
     const log = []; let M = null;

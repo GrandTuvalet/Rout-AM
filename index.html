@@ -5060,7 +5060,8 @@ async function quickTrack(target){
   if (!NAT && !window.isSecureContext && location.protocol !== 'file:'){ toast('Konum için sayfa https üzerinden açılmalı'); return; }
   if (!navigator.geolocation){ toast('Bu tarayıcı konum vermiyor'); return; }
   let notify = false;
-  if ('Notification' in window && localStorage.getItem('routan-rec-notify') !== '0'){
+  if (NAT) notify = localStorage.getItem('routan-rec-notify') !== '0' && await natNotifyPerm();
+  else if ('Notification' in window && localStorage.getItem('routan-rec-notify') !== '0'){
     try { if (Notification.permission === 'default') await Notification.requestPermission(); } catch(e){}
     notify = Notification.permission === 'granted';
   }
@@ -5333,7 +5334,7 @@ $('spBody').addEventListener('change', e => {
   }
   if (id === 'tile'){ const t = $('tileSel'); if (t){ t.value = v; t.dispatchEvent(new Event('change', {bubbles:true})); } }
   if (id === 'diam' || id === 'min') takeRule({diam:id === 'diam' ? v : recRule.diam, min:id === 'min' ? v : recRule.min});
-  if (id === 'notify') try { localStorage.setItem('routan-rec-notify', v ? '1' : '0'); if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch(err){}
+  if (id === 'notify') try { localStorage.setItem('routan-rec-notify', v ? '1' : '0'); if (NAT){ if (v) natNotifyPerm(); if (REC){ REC.notify = !!v; if (v) recNoteStatus(); else recNoteClose(); } } else if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch(err){}
   if (id === 'keepAwake'){ SET.keepAwake = v; saveSet(); if (REC && v) lockScreen(); }
   if (id === 'vq' || id === 'vr' || id === 'vfps'){
     vxPrefs = {...vxPrefs, [id === 'vq' ? 'q' : id === 'vr' ? 'r' : 'fps']:id === 'vfps' ? +v : v};
