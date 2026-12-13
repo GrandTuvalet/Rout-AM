@@ -26,12 +26,12 @@ try { if ((JSON.parse(localStorage.getItem('rotam-settings')) || {}).logo === 'm
 <title>Rotam</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Sora:wght@300..800&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* Layout: harita her zaman tam ekran; üstünde yüzen buzlu-cam paneller.
    Masaüstü: solda yüzen panel. Telefon: kenarlardan boşluklu, sürüklenebilir alt panel.
-   Renk: tek renkli (mürekkep) arayüz, ulaşım şekilleri için soluk tonlar. Tipografi: geniş ve kalın Archivo başlıklar. */
+   Renk: tek renkli (mürekkep) arayüz, ulaşım şekilleri için soluk tonlar. Tipografi: Audiowide başlıklar (tek kalınlık, sahte kalın kapalı), Sora metinler. */
 :root{
   --map-bg:#e9eaec;
   --ink:#14161a; --ink-2:#4b5059; --ink-3:#80858e; --on-ink:#ffffff;
@@ -40,8 +40,8 @@ try { if ((JSON.parse(localStorage.getItem('rotam-settings')) || {}).logo === 'm
   --danger:#c23b2a; --halo:rgba(255,255,255,.92);
   --shadow:0 22px 60px rgb(15 18 25 / .16), 0 2px 8px rgb(15 18 25 / .07);
   --blur:saturate(1.7) blur(24px);
-  --display:"Archivo", "Helvetica Neue", Arial, sans-serif;
-  --body:"Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display:"Audiowide", "Sora", "Helvetica Neue", Arial, sans-serif;
+  --body:"Sora", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   --panel-w:400px; --vis-left:432px; --sheet-h:0px;
   --sat:env(safe-area-inset-top, 0px); --sab:env(safe-area-inset-bottom, 0px);
@@ -62,6 +62,7 @@ try { if ((JSON.parse(localStorage.getItem('rotam-settings')) || {}).logo === 'm
 
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+html{font-synthesis-weight:none}
 body{background:var(--map-bg);color:var(--ink);font:400 14px/1.45 var(--body);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -146,7 +147,7 @@ svg{display:block}
 .st-body{min-width:0;padding-top:4px}
 .st-top{display:flex;align-items:baseline;gap:8px}
 .no{font:600 11px var(--mono);color:var(--ink-3);flex:none}
-.st-name{flex:1;min-width:0;border:0;background:none;padding:0;font:750 17px/1.25 var(--display);font-stretch:108%;letter-spacing:-.01em;text-overflow:ellipsis}
+.st-name{flex:1;min-width:0;border:0;background:none;padding:0;font:650 16.5px/1.25 var(--body);letter-spacing:-.01em;text-overflow:ellipsis}
 .st-note{display:block;width:100%;border:0;background:none;padding:1px 0 0 27px;font-size:12.5px;color:var(--ink-2)}
 .st-note::placeholder{color:var(--ink-3);opacity:.8}
 .st-name:focus,.st-note:focus{outline:none;box-shadow:0 1.5px 0 var(--ink)}
@@ -761,6 +762,26 @@ body.anim-on .menu-btn,body.anim-on .home-btn{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
+
+/* Açılır menüler: yerel liste yerine cam menü (select görünür kalır, tıklama menüyü açar) */
+select{pointer-events:none}
+select:not(.sp-row select){cursor:pointer}
+.mode,.pill-sel,.mapctl,.dlg-grid label,.dlg label,.popover label{cursor:pointer}
+.dlg select{appearance:none;-webkit-appearance:none;padding:0 32px 0 12px;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2380858e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+.popover select{appearance:none;-webkit-appearance:none;padding:5px 26px 5px 11px;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2380858e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center}
+select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
+.csm{position:fixed;z-index:3100;left:0;top:0;min-width:180px;max-width:calc(100vw - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px;border-radius:18px;background:color-mix(in srgb,var(--glass-strong) 82%,var(--map-bg));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-line);box-shadow:var(--shadow);color:var(--ink);opacity:0;transform:translateY(-6px) scale(.97);transform-origin:50% 0;transition:opacity .16s ease,transform .26s var(--ease);will-change:transform,opacity}
+.csm.up{transform:translateY(6px) scale(.97);transform-origin:50% 100%}
+.csm.on{opacity:1;transform:none}
+.csm .cso{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;border:0;border-radius:12px;background:transparent;color:var(--ink);padding:8px 12px 8px 10px;font:500 14px/1.25 var(--body);text-align:left;cursor:pointer;transition:background-color .14s ease}
+.csm .cso:hover,.csm .cso:focus-visible{background:var(--fill-2);outline:none}
+.csm .cso[aria-selected="true"]{font-weight:650;background:var(--fill)}
+.csm .cso:disabled{opacity:.4;cursor:default}
+.csm .ck{width:16px;height:16px;flex:none;opacity:0;transform:scale(.6);transition:opacity .16s ease,transform .22s var(--spring)}
+.csm .cso[aria-selected="true"] .ck{opacity:1;transform:none}
+.csm .cso span{flex:1;min-width:0}
+@media (pointer:coarse){.csm .cso{min-height:46px;font-size:15px}}
+@media (prefers-reduced-motion:reduce){.csm,.csm .ck{transition:none}}
 </style>
 </head>
 <body>
@@ -2630,8 +2651,8 @@ const clamp01 = v => Math.max(0, Math.min(1, v));
 function seeded(str){ let h = 2166136261; for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-const VXF = {D:'"Archivo", "Helvetica Neue", Arial, sans-serif', M:'"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace'};
-function vxFont(c, w, px, fam, st){ c.font = `${w} ${st || ''} ${px}px ${fam}`.replace(/\s+/g, ' '); }
+const VXF = {D:'"Audiowide", "Sora", "Helvetica Neue", Arial, sans-serif', B:'"Sora", "Helvetica Neue", Arial, sans-serif', M:'"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace'};
+function vxFont(c, w, px, fam, st){ if (fam === VXF.D){ w = 400; st = ''; } c.font = `${w} ${st || ''} ${px}px ${fam}`.replace(/\s+/g, ' '); }
 const vxTW = (c, s) => { const m = c.measureText(s); return (m && m.width) || String(s).length * 7; };
 function vxLS(c, px){ if ('letterSpacing' in c) c.letterSpacing = px + 'px'; }
 function vxWrap(c, text, maxW, maxLines){
@@ -2770,7 +2791,7 @@ async function vxIcons(TH, k){
 }
 async function vxFonts(){
   if (!document.fonts || !document.fonts.load) return;
-  try { await Promise.race([Promise.all(['900 30px Archivo', '850 23px Archivo', '700 12px Archivo', '600 11px Archivo', '400 12px Archivo', '600 11px "IBM Plex Mono"'].map(f => document.fonts.load(f))), wait(3000)]); } catch(e){}
+  try { await Promise.race([Promise.all(['400 30px Audiowide', '700 12px Sora', '600 11px Sora', '400 12px Sora', '600 11px "IBM Plex Mono"'].map(f => document.fonts.load(f))), wait(3000)]); } catch(e){}
 }
 
 /* Medya: durağa gelince yüklenir, bitince bırakılır (telefonda bellek için). Fotoğraflar çıktı boyutuna küçültülür. */
@@ -3040,7 +3061,7 @@ function vxPin(c, x, y, n, sel, TH, alpha){
   c.restore();
 }
 function vxLabel(c, x, y, text, TH){
-  vxFont(c, 700, 12.5, VXF.D); vxLS(c, 0);
+  vxFont(c, 700, 12.5, VXF.B); vxLS(c, 0);
   const w = Math.min(vxTW(c, text), 260) + 22, h = 26, bx = x - w / 2, by = y - 20 - h;
   vxGlass(c, bx, by, w, h, 13, TH, [18, 6, .16]);
   c.fillStyle = TH.ink; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -3096,17 +3117,17 @@ function vxMover(c, X){
 function vxCaption(c, X){
   const cap = X.cap; if (!cap) return;
   const TH = X.TH, x = 16, y = 16, maxW = Math.min(380, X.Wl - 120), inner = maxW - 32;
-  vxFont(c, 600, 10.5, VXF.D); vxLS(c, 1.15); const kT = cap.k.toLocaleUpperCase('tr-TR'), kw = vxTW(c, kT) + 15;
+  vxFont(c, 600, 10.5, VXF.B); vxLS(c, 1.15); const kT = cap.k.toLocaleUpperCase('tr-TR'), kw = vxTW(c, kT) + 15;
   vxFont(c, 850, 23, VXF.D, 'semi-expanded'); vxLS(c, -.35); const vL = vxWrap(c, cap.v, inner, 3); const vw = Math.max(0, ...vL.map(l => vxTW(c, l)));
-  vxFont(c, 400, 12.5, VXF.D); vxLS(c, 0); const sL = cap.s ? vxWrap(c, cap.s, inner, 2) : []; const sw = Math.max(0, ...sL.map(l => vxTW(c, l)));
+  vxFont(c, 400, 12.5, VXF.B); vxLS(c, 0); const sL = cap.s ? vxWrap(c, cap.s, inner, 2) : []; const sw = Math.max(0, ...sL.map(l => vxTW(c, l)));
   const w = Math.min(maxW, Math.max(kw, vw, sw) + 32), h = 12 + 10.5 + 6 + vL.length * 24.4 + (sL.length ? 4 + sL.length * 18 : 0) + 13;
   vxGlass(c, x, y, w, h, 20, TH);
   c.textAlign = 'left'; c.textBaseline = 'top';
   c.beginPath(); c.arc(x + 16 + 4, y + 12 + 5, 4, 0, Math.PI * 2); c.fillStyle = cap.color || TH.ink; c.fill();
-  vxFont(c, 600, 10.5, VXF.D); vxLS(c, 1.15); c.fillStyle = TH.ink3; c.fillText(kT, x + 31, y + 12);
+  vxFont(c, 600, 10.5, VXF.B); vxLS(c, 1.15); c.fillStyle = TH.ink3; c.fillText(kT, x + 31, y + 12);
   vxFont(c, 850, 23, VXF.D, 'semi-expanded'); vxLS(c, -.35); c.fillStyle = TH.ink;
   vL.forEach((l, j) => c.fillText(l, x + 16, y + 12 + 10.5 + 6 + j * 24.4));
-  vxFont(c, 400, 12.5, VXF.D); vxLS(c, 0); c.fillStyle = TH.ink2;
+  vxFont(c, 400, 12.5, VXF.B); vxLS(c, 0); c.fillStyle = TH.ink2;
   sL.forEach((l, j) => c.fillText(l, x + 16, y + 12 + 10.5 + 6 + vL.length * 24.4 + 4 + j * 18));
 }
 function vxTitle(c, X){
@@ -3143,7 +3164,7 @@ function vxMark(c, X){
 function vxAttr(c, X){
   const t = (X.src.attr || '').replace(/<[^>]+>/g, '').replace(/&copy;/g, '©').replace(/&amp;/g, '&');
   if (!t) return;
-  c.save(); vxFont(c, 400, 7.5, VXF.D); vxLS(c, 0);
+  c.save(); vxFont(c, 400, 7.5, VXF.B); vxLS(c, 0);
   const w = vxTW(c, t) + 8; c.globalAlpha = .7; c.fillStyle = X.TH.glass; c.fillRect(X.Wl - w, X.Hl - 11, w, 11);
   c.fillStyle = X.TH.ink3; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(t, X.Wl - 4, X.Hl - 5.2); c.restore();
 }
@@ -4843,6 +4864,114 @@ if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(l
 applySheet(); renderTrips(); renderAll(); fitAll(); computeAll(false);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => applySheet());
 })();
+
+/* ── Açılır menüler: her <select> yerel liste yerine temaya uyan cam menü açar.
+   Select DOM'da kalır (değer, change olayı ve testler aynen çalışır); CSS ile tıklamaya kapalıdır,
+   tıklama altındaki öğeye düşer ve buradan yakalanır. */
+const CSEL = {m: null, s: null, kb: false, t: 0};
+function cselFind(e){
+  if (!e.target || !e.target.closest || e.target.closest('.csm')) return null;
+  const x = e.clientX, y = e.clientY;
+  for (let el = e.target, d = 0; el && el !== document.body && d < 4; el = el.parentElement, d++){
+    if (el.tagName === 'SELECT') return el;
+    for (const s of el.querySelectorAll('select')){
+      const r = s.getBoundingClientRect();
+      if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return s;
+    }
+  }
+  return null;
+}
+function cselPlace(){
+  const {m, s} = CSEL; if (!m || !s) return;
+  const r = s.getBoundingClientRect(), vv = window.visualViewport;
+  const vw = innerWidth, vh = vv ? vv.height + vv.offsetTop : innerHeight, M = 12, G = 6;
+  m.style.minWidth = Math.max(180, Math.min(r.width > 360 ? 0 : r.width, 320)) + 'px';
+  m.style.maxWidth = Math.min(340, vw - 2 * M) + 'px';
+  const below = vh - r.bottom - G - M, above = r.top - G - M;
+  m.style.maxHeight = '';
+  const full = m.scrollHeight, up = full > below && above > below;
+  const room = Math.max(120, up ? above : below);
+  m.style.maxHeight = Math.min(room, 420) + 'px';
+  const mw = m.offsetWidth, mh = m.offsetHeight;
+  let x = r.width > 360 ? r.right - mw - 8 : r.left;
+  x = Math.max(M, Math.min(x, vw - mw - M));
+  const y = up ? Math.max(M, r.top - G - mh) : Math.min(r.bottom + G, vh - mh - M);
+  m.classList.toggle('up', up);
+  m.style.left = Math.round(x) + 'px'; m.style.top = Math.round(y) + 'px';
+}
+function cselClose(refocus){
+  const {m, s} = CSEL; if (!m) return;
+  CSEL.m = null; CSEL.s = null; CSEL.t = Date.now();
+  if (s) s.classList.remove('cs-open');
+  m.classList.remove('on'); m.style.pointerEvents = 'none';
+  setTimeout(() => m.remove(), 220);
+  if (refocus && s && document.contains(s)) { try { s.focus({preventScroll: true}); } catch(e){} }
+}
+function cselPick(i){
+  const s = CSEL.s; if (!s) return;
+  const kb = CSEL.kb;
+  if (s.selectedIndex !== i){
+    s.selectedIndex = i;
+    s.dispatchEvent(new Event('input', {bubbles: true}));
+    s.dispatchEvent(new Event('change', {bubbles: true}));
+  }
+  cselClose(kb);
+}
+function cselOpen(s, kb){
+  cselClose(false);
+  if (!s || s.disabled || !s.options.length) return;
+  const m = document.createElement('div');
+  m.className = 'csm'; m.setAttribute('role', 'listbox');
+  const lab = s.getAttribute('aria-label') || (s.closest('label') && s.closest('label').firstChild && s.closest('label').firstChild.textContent.trim());
+  if (lab) m.setAttribute('aria-label', lab);
+  [...s.options].forEach((o, i) => {
+    if (o.hidden) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cso'; b.setAttribute('role', 'option'); b.dataset.i = i;
+    b.disabled = o.disabled; b.setAttribute('aria-selected', String(i === s.selectedIndex));
+    b.innerHTML = '<svg class="ck" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.6 6.4 11.6 12.8 4.6"/></svg><span></span>';
+    b.lastChild.textContent = o.textContent;
+    m.appendChild(b);
+  });
+  m.addEventListener('click', e => { const b = e.target.closest('.cso'); if (b && !b.disabled){ e.stopPropagation(); cselPick(+b.dataset.i); } });
+  document.body.appendChild(m);
+  CSEL.m = m; CSEL.s = s; CSEL.kb = !!kb;
+  s.classList.add('cs-open');
+  cselPlace();
+  const cur = m.querySelector('[aria-selected="true"]') || m.querySelector('.cso:not(:disabled)');
+  if (cur){ m.scrollTop = Math.max(0, cur.offsetTop - (m.clientHeight - cur.offsetHeight) / 2); if (kb) cur.focus({preventScroll: true}); }
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (CSEL.m === m) m.classList.add('on'); }));
+}
+document.addEventListener('pointerdown', e => {
+  if (CSEL.m && !CSEL.m.contains(e.target)){ CSEL.downOn = CSEL.s; cselClose(false); }
+  else CSEL.downOn = null;
+}, true);
+document.addEventListener('click', e => {
+  if (CSEL.m && CSEL.m.contains(e.target)) return;
+  const s = cselFind(e); if (!s) return;
+  e.preventDefault(); e.stopPropagation();
+  if (CSEL.downOn === s && Date.now() - CSEL.t < 600){ CSEL.downOn = null; return; } // aynı seçiciye ikinci dokunuş menüyü kapatır
+  cselOpen(s, e.detail === 0);
+}, true);
+document.addEventListener('keydown', e => {
+  if (CSEL.m){
+    const opts = [...CSEL.m.querySelectorAll('.cso:not(:disabled)')], k = opts.indexOf(document.activeElement);
+    if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); e.stopPropagation(); cselClose(true); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End'){
+      e.preventDefault(); e.stopPropagation(); CSEL.kb = true;
+      const cur = k < 0 ? opts.findIndex(b => b.getAttribute('aria-selected') === 'true') : k;
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? opts.length - 1 : Math.max(0, Math.min(opts.length - 1, cur + (e.key === 'ArrowDown' ? 1 : -1)));
+      if (opts[n]) opts[n].focus();
+    }
+    return;
+  }
+  const t = e.target;
+  if (t && t.tagName === 'SELECT' && (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown'))){ e.preventDefault(); cselOpen(t, true); }
+}, true);
+addEventListener('resize', () => cselClose(false));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => CSEL.m && cselPlace());
+document.addEventListener('scroll', e => { if (CSEL.m && !CSEL.m.contains(e.target)) cselClose(false); }, true);
+Object.assign(window.__rotam || (window.__rotam = {}), {cselOpen, cselClose});
 </script>
 </body>
 </html>
