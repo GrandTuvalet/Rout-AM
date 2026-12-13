@@ -5,7 +5,7 @@ const store = mode => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:
   {id:'s2', name:'Milano', lat:45.4642, lng:9.19, note:'', media:[]}]}]});
 (async () => {
   const R = []; const ok = (n, c, i = '') => R.push([c ? 'PASS' : 'FAIL', n, i]);
-  const minOf = w => JSON.parse(w.localStorage.getItem('rotam-trips-v1')).trips[0].stops[0].out.min;
+  const minOf = w => JSON.parse(w.localStorage.getItem('routan-trips-v1')).trips[0].stops[0].out.min;
   {
     const {w, errs} = boot({store:store('car'), pre:w => { const f = w.fetch; w.fetch = async u => String(u).includes('route/v1')
       ? {ok:true, json:async () => ({code:'Ok', routes:[{distance:215000, duration:7900, geometry:{coordinates:[[11.34,44.49],[10.3,44.8],[9.19,45.46]]}}]})} : f(u); }});

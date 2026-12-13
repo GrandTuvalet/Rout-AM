@@ -78,7 +78,7 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
     ok('Takip kapandı', $('recHud').hidden && cleared);
     ok('Elle eklenen 3 durak yerinde, yenileri sonra geldi', names[0] === 'Piazza Maggiore' && names[1] === 'Due Torri' && names[2] === 'San Luca' && names.length >= 5, names.join(' | '));
     ok('San Luca yanında başlayan takip ayrı "Başlangıç" durağı açmaz', names.length === 5 && !names.includes('Başlangıç'), names.length + ': ' + names.join(' | '));
-    const T = JSON.parse(w.localStorage.getItem('rotam-trips-v1') || '{}');
+    const T = JSON.parse(w.localStorage.getItem('routan-trips-v1') || '{}');
     const trip = (T.trips || []).find(t => t.id === 'tB');
     ok('Aynı gezide kaldı, yeni gezi açılmadı', !!trip && T.trips.length === 1 && trip.stops.length === 5, T.trips && T.trips.length + ' gezi');
     ok('San Luca\'dan çıkan yol kayıttan gelir', !!trip && trip.stops[2].out && trip.stops[2].out.recorded === true);
@@ -99,7 +99,7 @@ const store = () => JSON.stringify({current:'tB', trips:[{v:4, id:'tB', title:'B
     synth(44.4939, 11.3426).forEach(p => cb({coords:{latitude:p[0], longitude:p[1], accuracy:8}, timestamp:p[2]})); await sleep(60);
     $('rhEnd').click(); await sleep(60);
     [...$('dlg').querySelectorAll('button')].find(b => /rotaya/i.test(b.textContent)).click(); await sleep(400);
-    const T = JSON.parse(w.localStorage.getItem('rotam-trips-v1') || '{}');
+    const T = JSON.parse(w.localStorage.getItem('routan-trips-v1') || '{}');
     ok('Boş yeni gezi kayıtla doldu (fazladan gezi yok)', T.trips.length === 2 && T.trips[0].stops.length >= 3 && T.trips[1].id === 'tB', T.trips.map(t => t.stops.length).join(','));
     ok('Konsol hatası yok (boş gezi)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }

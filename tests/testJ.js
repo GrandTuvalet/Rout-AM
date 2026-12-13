@@ -22,7 +22,7 @@ function synth(){
   // ---- saf ----
   {
     const {w, errs} = boot({}); await sleep(500);
-    const X = w.__rotam, P = synth();
+    const X = w.__routan, P = synth();
     const st = X.detectStays(P, {diam:100, minMs:5 * 60000});
     const a = {lat:st[0].lat, lng:st[0].lng, t0:st[0].t0 + 20000};
     ok('sameStay: aynı duraklama eşleşir', X.sameStay(a, st[0], 100, 5 * 60000));
@@ -54,34 +54,34 @@ function synth(){
     { const nw = dl.querySelector('input[name=target][value=new]'); if (nw) nw.checked = true; }
     dl.querySelector('.btn-p').click(); await sleep(80);
     ok('Bildirim izni istendi ve verildi', w.Notification.permission === 'granted');
-    ok('Kilit ekranı durum bildirimi gönderildi', notes.some(n => n.tag === 'rotam-rec' && /Yoldasın/.test(n.body)), JSON.stringify(notes.map(n => n.body)));
+    ok('Kilit ekranı durum bildirimi gönderildi', notes.some(n => n.tag === 'routan-rec' && /Yoldasın/.test(n.body)), JSON.stringify(notes.map(n => n.body)));
     const P = synth();
     const feed = (a, b) => P.slice(a, b).forEach(p => cb({coords:{latitude:p[0], longitude:p[1], accuracy:8}, timestamp:p[2]}));
     // 1. duraklama (kafe): 61..108
     feed(0, 100); await sleep(40);
     ok('Durak sorusu ekranda', !$('rhAsk').hidden && /durak olarak ekleyelim mi/.test($('rhAskT').textContent), $('rhAskT').textContent);
-    const sn = notes.filter(n => n.tag === 'rotam-stay');
+    const sn = notes.filter(n => n.tag === 'routan-stay');
     ok('Sistem bildirimi: "Burayı durak olarak ekle?"', sn.length === 1 && sn[0].title === 'Burayı durak olarak ekle?', JSON.stringify(sn));
     ok('Telefon titredi', vib.length >= 1);
-    ok('Durum bildirimi "2. duraktasın"', notes.filter(n => n.tag === 'rotam-rec').pop().body.startsWith('2. duraktasın'), notes.filter(n => n.tag === 'rotam-rec').pop().body);
+    ok('Durum bildirimi "2. duraktasın"', notes.filter(n => n.tag === 'routan-rec').pop().body.startsWith('2. duraktasın'), notes.filter(n => n.tag === 'routan-rec').pop().body);
     feed(100, 105); await sleep(20);
-    ok('Aynı yer için tekrar sorulmaz', notes.filter(n => n.tag === 'rotam-stay').length === 1);
+    ok('Aynı yer için tekrar sorulmaz', notes.filter(n => n.tag === 'routan-stay').length === 1);
     const n0 = +$('rhN').textContent;
     $('rhAskNo').click(); await sleep(20);
     ok('Yoksay: soru kapanır, durak sayısı düşer', $('rhAsk').hidden && +$('rhN').textContent === n0 - 1, n0 + '→' + $('rhN').textContent);
     ok('Yoksayılan yer HUD\'da sayılmıyor yazar', /durak sayılmıyor/.test($('rhStay').textContent), $('rhStay').textContent);
     feed(105, 260); await sleep(40);
-    ok('2. duraklamada yeniden sorar', !$('rhAsk').hidden && notes.filter(n => n.tag === 'rotam-stay').length === 2);
+    ok('2. duraklamada yeniden sorar', !$('rhAsk').hidden && notes.filter(n => n.tag === 'routan-stay').length === 2);
     $('rhAskYes').click(); await sleep(20);
     ok('Ekle: soru kapanır, "Durak eklendi"', $('rhAsk').hidden && /Durak eklendi/.test($('toast').textContent), $('toast').textContent);
     feed(260, 400); await sleep(40);
-    ok('3. duraklamada sorar', !$('rhAsk').hidden && notes.filter(n => n.tag === 'rotam-stay').length === 3);
+    ok('3. duraklamada sorar', !$('rhAsk').hidden && notes.filter(n => n.tag === 'routan-stay').length === 3);
     // bildirim düğmesinden gelen cevap (service worker mesajı)
-    const t0 = notes.filter(n => n.tag === 'rotam-stay').pop().data.t0;
-    sw.dispatchEvent(Object.assign(new w.Event('message'), {data:{type:'rotam-stay', action:'add', t0}})); await sleep(20);
+    const t0 = notes.filter(n => n.tag === 'routan-stay').pop().data.t0;
+    sw.dispatchEvent(Object.assign(new w.Event('message'), {data:{type:'routan-stay', action:'add', t0}})); await sleep(20);
     ok('Bildirimdeki "Ekle" düğmesi cevabı iletir', $('rhAsk').hidden && /Durak eklendi/.test($('toast').textContent));
     feed(400); await sleep(1700);
-    const saved = JSON.parse(w.localStorage.getItem('rotam-rec'));
+    const saved = JSON.parse(w.localStorage.getItem('routan-rec'));
     ok('Cevaplar yerelde saklanır', saved.asked.length === 3 && saved.asked.map(a => a.ans).join() === 'skip,add,add', JSON.stringify(saved.asked.map(a => a.ans)));
     $('rhEnd').click(); await sleep(60);
     ok('Bitir özeti yoksayılanı saymaz (4 durak)', /4 durak/.test($('dlg').textContent), $('dlg').querySelector('p').textContent);
@@ -107,7 +107,7 @@ function synth(){
   // ---- service worker ----
   {
     const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
-    ok('SW: bildirim tıklaması işlenir ve sürüm yenilendi', /notificationclick/.test(sw) && /postMessage/.test(sw) && /rotam-v([2-9]|\d{2,})'/.test(sw));
+    ok('SW: bildirim tıklaması işlenir ve sürüm yenilendi', /notificationclick/.test(sw) && /postMessage/.test(sw) && /routan-v([2-9]|\d{2,})'/.test(sw));
   }
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
   console.log('TOPLAM', R.length, 'başarısız', R.filter(r => r[0] === 'FAIL').length);

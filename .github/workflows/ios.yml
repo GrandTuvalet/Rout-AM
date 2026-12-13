@@ -41,18 +41,18 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Rotam-dev-ipa
-          path: native/Rotam-dev.ipa
+          name: RoutAN-dev-ipa
+          path: native/RoutAN-dev.ipa
           retention-days: 14
 
       - name: "Sürüm sayfasına koy (ios-dev)"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ios-dev
-          name: "Rotam iOS test sürümü"
+          name: "RoutAN iOS test sürümü"
           prerelease: true
           make_latest: false
           body: |
             Sideloadly ile iPhone'a kurulacak imzasız test sürümü.
             Derleme no: ${{ github.run_number }} · commit ${{ github.sha }}
-          files: native/Rotam-dev.ipa
+          files: native/RoutAN-dev.ipa

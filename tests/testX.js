@@ -22,7 +22,7 @@ function capMock(w, log){
     SplashScreen:{hide(o){ log.push(['splashHide', o]); return Promise.resolve(); }},
     Filesystem:{writeFile(o){ log.push(['write', o.path, o.data.length]); return Promise.resolve(); }, appendFile(o){ log.push(['append', o.path, o.data.length]); return Promise.resolve(); }, getUri(o){ return Promise.resolve({uri:'file:///cache/' + o.path}); }},
     Share:{share(o){ log.push(['share', o.files[0]]); return Promise.resolve({}); }},
-    RotamPhotos:{saveVideo(o){ log.push(['saveVideo', o.path]); return Promise.resolve({saved:true}); }}
+    RoutanPhotos:{saveVideo(o){ log.push(['saveVideo', o.path]); return Promise.resolve({saved:true}); }}
   };
   w.Capacitor = {isNativePlatform:() => true, getPlatform:() => 'ios', Plugins:plugins};
   return {fix:p => wcb && wcb({latitude:p[0], longitude:p[1], accuracy:8, speed:1.2, time:p[2]}), deny:() => wcb && wcb(null, {code:'NOT_AUTHORIZED'}), act:(actionId, extra = {}) => L.localNotificationActionPerformed({actionId, notification:{id:1, extra}})};
@@ -47,7 +47,7 @@ function capMock(w, log){
     ok('Duraklatınca HUD "Duraklatıldı" der', $('rhAcc').textContent === 'Duraklatıldı' && $('recHud').classList.contains('paused'));
     feed(20, 49); await sleep(20);
     ok('Duraklatılmışken konum kaydedilmez', $('rhKm').textContent === km1, km1 + ' → ' + $('rhKm').textContent);
-    const st = JSON.parse(w.localStorage.getItem('rotam-rec') || '{}');
+    const st = JSON.parse(w.localStorage.getItem('routan-rec') || '{}');
     ok('Duraklatma durumu saklanır', st.paused > 0);
     $('rhPause').click(); await sleep(20);
     feed(121, 141); await sleep(20);
@@ -59,7 +59,7 @@ function capMock(w, log){
   // ---- iPhone (Capacitor) ----
   for (const lang of ['tr', 'en']){
     const log = []; let M = null;
-    const {w, $, errs} = boot({mobile:true, pre: w => { M = capMock(w, log); if (lang === 'en') w.localStorage.setItem('rotam-lang', 'en'); }});
+    const {w, $, errs} = boot({mobile:true, pre: w => { M = capMock(w, log); if (lang === 'en') w.localStorage.setItem('routan-lang', 'en'); }});
     await sleep(700);
     const tag = `(${lang}) `;
     ok(tag + 'Native sınıfı eklendi', w.document.documentElement.classList.contains('native'));
@@ -109,17 +109,17 @@ function capMock(w, log){
     $('dlg').querySelector('.btn-p').click(); await sleep(150);
     ok(tag + 'Bitirince GPS izleyicisi kapanır ve bildirimler kalkar', log.some(l => l[0] === 'removeWatcher' && l[1] === 'w1') && log.some(l => l[0] === 'cancel' && l[1].includes(7001)));
     if (lang === 'tr'){
-      const RN = w.RotamNative;
-      ok('Uygulamada RotamNative köprüsü var (saveVideo, shareVideo, shareFile)', RN && typeof RN.saveVideo === 'function' && typeof RN.shareVideo === 'function' && typeof RN.shareFile === 'function');
+      const RN = w.RoutanNative;
+      ok('Uygulamada RoutanNative köprüsü var (saveVideo, shareVideo, shareFile)', RN && typeof RN.saveVideo === 'function' && typeof RN.shareVideo === 'function' && typeof RN.shareFile === 'function');
       const big = new w.Blob([new Uint8Array(7 * 1024 * 1024 + 5)], {type:'video/mp4'});
       const r1 = await RN.saveVideo(big, 'gezi-1080p.mp4');
       const wr = log.filter(l => l[0] === 'write' || l[0] === 'append');
       ok('Video önbelleğe parça parça yazılır (7 MB → 3 parça)', wr.length === 3 && wr[0][0] === 'write', JSON.stringify(wr));
-      ok('saveVideo: Fotoğraflar eklentisi çağrılır', r1 === true && log.some(l => l[0] === 'saveVideo' && l[1] === 'file:///cache/rotam-export/gezi-1080p.mp4'));
+      ok('saveVideo: Fotoğraflar eklentisi çağrılır', r1 === true && log.some(l => l[0] === 'saveVideo' && l[1] === 'file:///cache/routan-export/gezi-1080p.mp4'));
       await RN.shareVideo(big, 'gezi-1080p.mp4');
       ok('shareVideo: paylaşım sayfası açılır, dosya ikinci kez yazılmaz', log.some(l => l[0] === 'share') && log.filter(l => l[0] === 'write').length === 1);
-      await RN.shareFile(new w.Blob(['x']), 'Yedek Gezi.rotam');
-      ok('shareFile: Türkçe/boşluklu ad güvenli yola çevrilir', log.some(l => l[0] === 'share' && l[1] === 'file:///cache/rotam-export/Yedek_Gezi.rotam'));
+      await RN.shareFile(new w.Blob(['x']), 'Yedek Gezi.routan');
+      ok('shareFile: Türkçe/boşluklu ad güvenli yola çevrilir', log.some(l => l[0] === 'share' && l[1] === 'file:///cache/routan-export/Yedek_Gezi.routan'));
     }
     ok(tag + 'Konsol hatası yok', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }

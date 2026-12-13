@@ -79,13 +79,13 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
     ok('Maksimum kalitede her 2 saniyede bir anahtar kare', Math.abs(L.keys - Math.ceil(L.frames / 120)) <= 1, L.keys + '');
     const vt = L.tiles.slice(t0);
     ok('Karolar CORS ile istendi', vt.length > 0 && vt.every(t => t.cors === 'anonymous'), vt.length + ' karo');
-    ok('1080p filigransız', !L.texts.includes('Rotam'));
+    ok('1080p filigransız', !L.texts.includes('RoutAN'));
     ok('Durak adı ve başlık çizildi', L.texts.some(t => /Tronchetto/.test(t)) && L.texts.some(t => /Venedik/.test(t)));
     ok('Altyazı: ulaşım şekli ve son durak', L.texts.some(t => /VAPORETTO/.test(t)) && L.texts.some(t => /SON DURAK/.test(t)));
     const a = w.__vxA;
     ok('Masaüstünde dosya kaydedilir', /kaydedildi/.test($('dlgT').textContent) && w.document.querySelector('#dlg .btn-p').textContent === 'Tekrar kaydet');
     ok('Dosya adı ve bilgi', /venedik-12-ekim-1080p\.mp4/.test(d.querySelector('#dlg p b').textContent) && /1920×1080 · 60 fps/.test(d.querySelector('#dlg p').textContent), d.querySelector('#dlg p').textContent);
-    ok('Tercih kaydedildi', JSON.parse(w.localStorage.getItem('rotam-export')).q === '1080');
+    ok('Tercih kaydedildi', JSON.parse(w.localStorage.getItem('routan-export')).q === '1080');
     d.querySelector('#dlg [data-a="close"]').click(); await sleep(10);
     ok('Kapat diyalogu kapatır', $('dlg').hidden);
     $('playBtn').click(); await sleep(40);
@@ -100,13 +100,13 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
   /* 2) Boyutlar, 720p filigran, iptal, Esc */
   {
     const {d, w, $, errs} = boot({mobile:true, pre:fakes()}); await sleep(700);
-    const R0 = w.__rotam;
+    const R0 = w.__routan;
     const sizes = ['720', '1080', '2160'].flatMap(q => ['r916', 'r45', 'r169'].map(r => R0.vxSize(q, r).join('x')));
     ok('Boyutlar', sizes.join(' ') === '720x1280 720x900 1280x720 1080x1920 1080x1350 1920x1080 2160x3840 2160x2700 3840x2160', sizes.join(' '));
     $('dur').value = 10;
     const out = await R0.exportVideo({q:'720', r:'r45', fps:30});
     ok('720p 4:5 çıktı', out.W === 720 && out.H === 900 && out.ext === 'mp4' && out.blob.type === 'video/mp4', out.W + 'x' + out.H);
-    ok('720p filigranlı', w.__vx.texts.includes('Rotam'));
+    ok('720p filigranlı', w.__vx.texts.includes('RoutAN'));
     ok('Sanal saat: kare sayısı = süre × fps', Math.abs(out.frames - Math.round(out.ms * 30 / 1000)) <= 1, out.frames + ' / ' + out.ms);
     $('recBtn').click(); await sleep(20);
     ok('Telefonda 4K uyarısı', (() => { d.querySelector('#dlg input[name=q][value="2160"]').checked = true; d.querySelector('#dlg input[name=q][value="2160"]').dispatchEvent(new w.Event('change', {bubbles:true})); return /4K uzun sürer/.test($('vxEst').innerHTML); })());
@@ -129,7 +129,7 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
     const {d, w, $, errs} = boot({pre:fakes()}); await sleep(700);
     const sel = $('mediaStyleSel'); sel.value = style; sel.dispatchEvent(new w.Event('change', {bubbles:true}));
     $('dur').value = 10;
-    const R0 = w.__rotam;
+    const R0 = w.__routan;
     const base = await R0.exportVideo({q:'720', r:'r916', fps:30});
     /* 2. durağa iki fotoğraf ekle */
     let inp = d.querySelector('input[data-add="1"]'); if (!inp) inp = d.querySelectorAll('.icb input[type=file]')[1];
@@ -147,7 +147,7 @@ const wantDone = async ($, max = 4000) => { let n = 0; while (n++ < max && !/^Vi
   {
     const {d, w, $, errs} = boot({pre:fakes({noWC:true})}); await sleep(700);
     $('dur').value = 10;
-    const out = await w.__rotam.exportVideo({q:'720', r:'r916', fps:30});
+    const out = await w.__routan.exportVideo({q:'720', r:'r916', fps:30});
     ok('Yedek yol: MediaRecorder, WebM', out.mode === 'mr' && out.ext === 'webm' && w.__vx.mr && w.__vx.mr.mimeType === 'video/webm', out.mode + ' ' + out.ext);
     ok('Yedek yol: her kare canvas\'tan istendi', w.__vx.frames === out.frames, w.__vx.frames + '/' + out.frames);
     ok('Konsol hatası yok (yedek)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 300));

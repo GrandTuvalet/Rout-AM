@@ -1,8 +1,8 @@
 {
-  "name": "rotam-native",
+  "name": "routan-native",
   "private": true,
   "version": "0.3.0",
-  "description": "Rotam iOS sarmalayıcısı (Capacitor). Web uygulaması kökteki index.html'dir; burası onu native uygulama olarak paketler.",
+  "description": "RoutAN iOS sarmalayıcısı (Capacitor). Web uygulaması kökteki index.html'dir; burası onu native uygulama olarak paketler.",
   "scripts": {
     "web": "node scripts/copy-web.mjs",
     "sync": "node scripts/copy-web.mjs && npx cap sync ios"
@@ -18,7 +18,7 @@
     "@capacitor/local-notifications": "8.3.1",
     "@capacitor/share": "8.0.3",
     "@capacitor/splash-screen": "8.0.2",
-    "rotam-photos": "file:plugins/rotam-photos"
+    "routan-photos": "file:plugins/routan-photos"
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.1"

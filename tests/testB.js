@@ -5,7 +5,7 @@ const {boot, sleep} = require('./harness');
     const {d, w, $, errs} = boot({mobile}); await sleep(700);
     const tag = (mobile ? '[mobil ' : '[masaüstü ') + style + '] ';
     const sel = $('mediaStyleSel'); sel.value = style; sel.dispatchEvent(new w.Event('change', {bubbles:true}));
-    ok(tag + 'Stil kaydedildi', w.localStorage.getItem('rotam-media-style') === style);
+    ok(tag + 'Stil kaydedildi', w.localStorage.getItem('routan-media-style') === style);
     // add 2 photos + 1 video to stop 1
     d.querySelectorAll('.stop')[1] && d.querySelectorAll('.stop')[1].click(); await sleep(50);
     let inp = d.querySelector('input[data-add="1"]');

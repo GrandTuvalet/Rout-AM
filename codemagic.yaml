@@ -1,8 +1,8 @@
 # Yedek iOS derleme yolu (GitHub Actions çalışmazsa): codemagic.io ücretsiz plan.
-# ios-app dalına push'ta imzasız Rotam-dev.ipa üretir; Sideloadly ile kurulur.
+# ios-app dalına push'ta imzasız RoutAN-dev.ipa üretir; Sideloadly ile kurulur.
 workflows:
-  rotam-ios-test:
-    name: Rotam iOS test (imzasız)
+  routan-ios-test:
+    name: RoutAN iOS test (imzasız)
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
@@ -17,4 +17,4 @@ workflows:
       - name: Derle ve .ipa paketle
         script: cd native && scripts/ios-derle.sh "$BUILD_NUMBER"
     artifacts:
-      - native/Rotam-dev.ipa
+      - native/RoutAN-dev.ipa

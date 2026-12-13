@@ -2,12 +2,12 @@ import Foundation
 import Capacitor
 import Photos
 
-/// Rotam'ın ürettiği videoyu doğrudan Fotoğraflar uygulamasına (Film Rulosu) kaydeder.
-/// JS: Capacitor.Plugins.RotamPhotos.saveVideo({ path: 'file:///…/video.mp4' })
-@objc(RotamPhotosPlugin)
-public class RotamPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
-    public let identifier = "RotamPhotosPlugin"
-    public let jsName = "RotamPhotos"
+/// RoutAN'ın ürettiği videoyu doğrudan Fotoğraflar uygulamasına (Film Rulosu) kaydeder.
+/// JS: Capacitor.Plugins.RoutanPhotos.saveVideo({ path: 'file:///…/video.mp4' })
+@objc(RoutanPhotosPlugin)
+public class RoutanPhotosPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "RoutanPhotosPlugin"
+    public let jsName = "RoutanPhotos"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "saveVideo", returnType: CAPPluginReturnPromise)
     ]

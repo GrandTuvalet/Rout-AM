@@ -21,7 +21,7 @@ function synth(){
   // ---- saf fonksiyonlar ----
   {
     const {w, errs} = boot({}); await sleep(500);
-    const X = w.__rotam, P = synth();
+    const X = w.__routan, P = synth();
     const st = X.detectStays(P, {diam:100, minMs:5 * 60000});
     ok('3 duraklama bulunur (2 dk mola sayılmaz, sapan nokta kümeyi bölmez)', st.length === 3, st.map(s => Math.round((s.t1 - s.t0) / 60000) + 'dk').join(', '));
     const st1 = X.detectStays(P, {diam:100, minMs:60000});
@@ -50,7 +50,7 @@ function synth(){
     const geo = {watchPosition(s){ cb = s; return 7; }, clearWatch(){ cleared = true; }, getCurrentPosition(){}};
     const {d, w, $, errs} = boot({mobile:true, geo}); await sleep(600);
     Object.defineProperty(w, 'isSecureContext', {value:true});
-    const trips0 = JSON.parse(w.localStorage.getItem('rotam-trips-v1') || '{"trips":[1]}').trips.length;
+    const trips0 = JSON.parse(w.localStorage.getItem('routan-trips-v1') || '{"trips":[1]}').trips.length;
     $('trackBtn').click(); await sleep(60);
     ok('Başlat iletişim kutusu açılır', !$('dlg').hidden && /Rotanı kaydet/.test($('dlg').textContent));
     $('dlg').querySelector('select[name=min]').value = '5';
@@ -68,11 +68,11 @@ function synth(){
     ok('Kayıtta oynatma engellenir', !d.body.classList.contains('anim-on') && /kaydı sürerken/.test($('toast').textContent), $('toast').textContent);
     P.slice(150).forEach(p => cb({coords:{latitude:p[0], longitude:p[1], accuracy:8}, timestamp:p[2]}));
     await sleep(1700);
-    ok('Kayıt yerelde saklanır', !!w.localStorage.getItem('rotam-rec'));
+    ok('Kayıt yerelde saklanır', !!w.localStorage.getItem('routan-rec'));
     $('rhEnd').click(); await sleep(60);
     ok('Bitir özeti durak sayısı gösterir', /durak bulundu/.test($('dlg').textContent), $('dlg').querySelector('p').textContent);
     [...$('dlg').querySelectorAll('button')].find(b => /rotaya/i.test(b.textContent)).click(); await sleep(400);
-    ok('Kayıt kapandı', $('recHud').hidden && !d.body.classList.contains('tracking') && cleared && !w.localStorage.getItem('rotam-rec'));
+    ok('Kayıt kapandı', $('recHud').hidden && !d.body.classList.contains('tracking') && cleared && !w.localStorage.getItem('routan-rec'));
     const rows = d.querySelectorAll('.station');
     ok('Yeni gezi duraklarla açıldı', rows.length >= 5, rows.length + ' durak');
     ok('Panelde saatler', d.querySelectorAll('.st-time').length >= 5);
@@ -93,9 +93,9 @@ function synth(){
     let cb = null;
     const P = synth().slice(0, 120);
     /* izi IDB'ye koy (önceki oturumdan kalmış gibi) */
-    await new Promise(r => { const q = indexedDB.open('rotam-media', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => { const tx = q.result.transaction('files', 'readwrite'); tx.objectStore('files').put(P, 'track:rX'); tx.oncomplete = () => { q.result.close(); r(); }; }; });
+    await new Promise(r => { const q = indexedDB.open('routan-media', 1); q.onupgradeneeded = () => q.result.createObjectStore('files'); q.onsuccess = () => { const tx = q.result.transaction('files', 'readwrite'); tx.objectStore('files').put(P, 'track:rX'); tx.oncomplete = () => { q.result.close(); r(); }; }; });
     const {d, w, $, errs} = boot({mobile:false, geo:{watchPosition(s){ cb = s; return 1; }, clearWatch(){}}, pre: w => {
-      w.localStorage.setItem('rotam-rec', JSON.stringify({id:'rX', start:P[0][2], marks:[], rule:{diam:100, min:5}, target:'new'}));
+      w.localStorage.setItem('routan-rec', JSON.stringify({id:'rX', start:P[0][2], marks:[], rule:{diam:100, min:5}, target:'new'}));
     }});
     await sleep(900);
     ok('Yeniden açılışta soru yok, doğrudan takip ekranı', $('dlg').hidden && d.body.classList.contains('takip'));

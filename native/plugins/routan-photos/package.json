@@ -1,7 +1,7 @@
 {
-  "name": "rotam-photos",
+  "name": "routan-photos",
   "version": "1.0.0",
-  "description": "Rotam: videoyu doğrudan Fotoğraflar'a (Film Rulosu) kaydeden küçük iOS eklentisi",
+  "description": "RoutAN: videoyu doğrudan Fotoğraflar'a (Film Rulosu) kaydeden küçük iOS eklentisi",
   "main": "index.js",
   "license": "UNLICENSED",
   "private": true,

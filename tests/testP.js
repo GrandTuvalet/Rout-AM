@@ -13,11 +13,11 @@ const png = f => { try { const b = fs.readFileSync(path.join(ROOT, f)); return b
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   ok('Çevrimdışı önbellekte logolar var', /logo-mavi\.png/.test(sw) && /logo-tek-renk\.png/.test(sw));
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  ok('Paylaşım önizlemesi (og:image) bağlı', /property="og:image" content="https:\/\/grandtuvalet\.github\.io\/Rout-AM\/icons\/og-image\.png"/.test(html));
+  ok('Paylaşım önizlemesi (og:image) bağlı', /property="og:image" content="https:\/\/grandtuvalet\.github\.io\/Rout-AN\/icons\/og-image\.png"/.test(html));
 
   /* varsayılan: Mavi */
   /* düzenek <link> etiketlerini siler: sekme/iPhone simgesi bağlantılarını geri koy */
-  const addLinks = A => { ['favIc', 'touchIc'].forEach(id => { const l = A.d.createElement('link'); l.id = id; l.href = 'x'; A.d.head.appendChild(l); }); A.w.__rotam.applyLogo(true); };
+  const addLinks = A => { ['favIc', 'touchIc'].forEach(id => { const l = A.d.createElement('link'); l.id = id; l.href = 'x'; A.d.head.appendChild(l); }); A.w.__routan.applyLogo(true); };
   let A = boot(); await sleep(700); addLinks(A);
   ok('Ana ekranda mavi logo', A.$('hmBrand') && /logo-mavi\.png$/.test(A.$('hmBrand').getAttribute('src')));
   ok('Sekme simgesi mavi', /favicon-64\.png$/.test(A.$('favIc').getAttribute('href')));
@@ -28,17 +28,17 @@ const png = f => { try { const b = fs.readFileSync(path.join(ROOT, f)); return b
   ls.value = 'mor'; ls.dispatchEvent(new A.w.Event('change', {bubbles:true})); await sleep(250);
   ok('Mor seçilince ana ekran logosu mor', /logo-mor\.png$/.test(A.$('hmBrand').getAttribute('src')));
   ok('Mor seçilince sekme ve iPhone simgesi mor', /favicon-64-mor\.png$/.test(A.$('favIc').getAttribute('href')) && /apple-touch-icon-mor\.png$/.test(A.$('touchIc').getAttribute('href')));
-  ok('Seçim kaydedilir', JSON.parse(A.w.localStorage.getItem('rotam-settings')).logo === 'mor');
+  ok('Seçim kaydedilir', JSON.parse(A.w.localStorage.getItem('routan-settings')).logo === 'mor');
   ok('Konsol hatası yok (seçim)', A.errs.length === 0, A.errs.slice(0, 2).join(' | ').slice(0, 300));
 
   /* kayıtlı Mor: açılışta hemen mor */
-  const B = boot({pre:w => w.localStorage.setItem('rotam-settings', JSON.stringify({logo:'mor'}))}); await sleep(500); addLinks(B);
+  const B = boot({pre:w => w.localStorage.setItem('routan-settings', JSON.stringify({logo:'mor'}))}); await sleep(500); addLinks(B);
   ok('Açılışta kayıtlı mor logo hemen gelir', /logo-mor\.png$/.test(B.$('hmBrand').getAttribute('src')) && /favicon-64-mor\.png$/.test(B.$('favIc').getAttribute('href')));
   ok('Konsol hatası yok (açılış)', B.errs.length === 0, B.errs.slice(0, 2).join(' | ').slice(0, 300));
 
   /* filigran: tek renkli logo */
-  ok('Video filigranı tek renk logoyu kullanır', /VX_LOGO\.src = 'icons\/logo-tek-renk\.png'/.test(html) && typeof A.w.__rotam.vxMark === 'function');
-  let threw = null; try { A.w.__rotam.vxMark(new Proxy({}, {get:(o, k) => k === 'canvas' ? {} : (() => ({width:40}))}), {Wl:1280, Hl:720, k:1, TH:{ink:'#111', glass:'#fff'}}); } catch(e){ threw = e.message; }
+  ok('Video filigranı tek renk logoyu kullanır', /VX_LOGO\.src = 'icons\/logo-tek-renk\.png'/.test(html) && typeof A.w.__routan.vxMark === 'function');
+  let threw = null; try { A.w.__routan.vxMark(new Proxy({}, {get:(o, k) => k === 'canvas' ? {} : (() => ({width:40}))}), {Wl:1280, Hl:720, k:1, TH:{ink:'#111', glass:'#fff'}}); } catch(e){ threw = e.message; }
   ok('Filigran çizimi hata vermez', !threw, threw || '');
   R.forEach(r => console.log(r[0].padEnd(4), '|', r[1], r[2] ? '→ ' + r[2] : ''));
   const bad = R.filter(r => r[0] === 'FAIL').length;

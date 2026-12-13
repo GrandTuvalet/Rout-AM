@@ -36,18 +36,18 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
     ok('Birim mil olur: etiketler ve mesafe', [...d.querySelectorAll('.u-km')].every(e => e.textContent === 'mil') && /mil/.test($('hmList').textContent + $('hmLast').textContent));
     set('unit', 'km');
     set('theme', 'dark'); await sleep(20);
-    ok('Tema ayarı uygulanır ve saklanır', d.documentElement.dataset.theme === 'dark' && w.localStorage.getItem('rotam-theme') === 'dark');
+    ok('Tema ayarı uygulanır ve saklanır', d.documentElement.dataset.theme === 'dark' && w.localStorage.getItem('routan-theme') === 'dark');
     set('theme', 'auto'); await sleep(20);
-    ok('Otomatik tema', !d.documentElement.dataset.theme && !w.localStorage.getItem('rotam-theme'));
+    ok('Otomatik tema', !d.documentElement.dataset.theme && !w.localStorage.getItem('routan-theme'));
     set('min', '5'); await sleep(20);
-    ok('GPS kuralı saklanır', JSON.parse(w.localStorage.getItem('rotam-rec-rule')).min === 5);
+    ok('GPS kuralı saklanır', JSON.parse(w.localStorage.getItem('routan-rec-rule')).min === 5);
     set('defMode', 'bike'); set('open', 'last'); set('keepAwake', false); set('bkDays', '0'); await sleep(20);
-    const S = JSON.parse(w.localStorage.getItem('rotam-settings'));
+    const S = JSON.parse(w.localStorage.getItem('routan-settings'));
     ok('Ayarlar saklanır', S.defMode === 'bike' && S.open === 'last' && S.keepAwake === false && S.bkDays === 0, JSON.stringify(S));
     set('dur', '60'); await sleep(20);
-    ok('Hareket süresi animasyona geçer ve saklanır', $('dur').value === '60' && S && JSON.parse(w.localStorage.getItem('rotam-settings')).anim.dur === 60);
+    ok('Hareket süresi animasyona geçer ve saklanır', $('dur').value === '60' && S && JSON.parse(w.localStorage.getItem('routan-settings')).anim.dur === 60);
     set('vq', '720'); await sleep(20);
-    ok('Video kalitesi saklanır', JSON.parse(w.localStorage.getItem('rotam-export')).q === '720');
+    ok('Video kalitesi saklanır', JSON.parse(w.localStorage.getItem('routan-export')).q === '720');
     ok('Satır seçilen değeri gösterir', /720/.test(sb.querySelector('[data-set="vq"]').closest('.sp-row').querySelector('.val').textContent));
     $('spBack').click(); await sleep(80);
     ok('Ayarlardan geri', !d.body.classList.contains('v-settings') && d.body.classList.contains('v-home'));
@@ -55,7 +55,7 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
   }
   // ---- ayar: açılışta son rota, varsayılan ulaşım ----
   {
-    const {d, w, $, errs} = boot({mobile:true, store:store(), pre:w => w.localStorage.setItem('rotam-settings', JSON.stringify({open:'last', defMode:'bike'}))}); await sleep(600);
+    const {d, w, $, errs} = boot({mobile:true, store:store(), pre:w => w.localStorage.setItem('routan-settings', JSON.stringify({open:'last', defMode:'bike'}))}); await sleep(600);
     ok('"Son rota" ayarıyla doğrudan rota açılır', !d.body.classList.contains('v-home') && w.history.state.rv === 'editor');
     $('hmNew').click(); await sleep(20);
     ok('Yeni rota: planla veya GPS', [...$('asItems').querySelectorAll('b')].map(b => b.textContent).join('|') === 'Haritada planla|GPS ile kaydederek başla');
@@ -98,12 +98,12 @@ function walk(cb, n, lat0 = 44.4943, lng0 = 11.3465){ let t = Date.now(); for (l
     const geo = {watchPosition(s){ cb = s; return 5; }, clearWatch(){}, getCurrentPosition(){}};
     const old = [{id:'g1', name:'Sabah yürüyüşü', start:1, elapsed:600000, dist:800, segs:[[[44.49, 11.34, 1000, 10], [44.491, 11.34, 61000, 10], [44.495, 11.34, 400000, 10]]]}];
     const {d, w, $, errs} = boot({mobile:true, store:store(), geo, pre:w => {
-      w.localStorage.setItem('rotam-rec', JSON.stringify({id:'rX', start:Date.now() - 60000, marks:[], rule:{diam:100, min:10}, target:'append', tripId:'tR', asked:[], n:0}));
-      w.localStorage.setItem('rotam-gps-kayitlar', JSON.stringify(old)); }});
+      w.localStorage.setItem('routan-rec', JSON.stringify({id:'rX', start:Date.now() - 60000, marks:[], rule:{diam:100, min:10}, target:'append', tripId:'tR', asked:[], n:0}));
+      w.localStorage.setItem('routan-gps-kayitlar', JSON.stringify(old)); }});
     await sleep(900);
     ok('Yarım kalan kayıt soru sormadan takip ekranında sürer', d.body.classList.contains('takip') && typeof cb === 'function' && $('dlg').hidden && $('tripTitle').value === 'Roma');
-    const T = JSON.parse(w.localStorage.getItem('rotam-trips-v1'));
-    ok('Eski GPS sayfası kayıtları rotalara eklendi', T.trips.some(t => t.title === 'Sabah yürüyüşü' && t.stops.length >= 2) && !w.localStorage.getItem('rotam-gps-kayitlar'), T.trips.map(t => t.title).join(','));
+    const T = JSON.parse(w.localStorage.getItem('routan-trips-v1'));
+    ok('Eski GPS sayfası kayıtları rotalara eklendi', T.trips.some(t => t.title === 'Sabah yürüyüşü' && t.stops.length >= 2) && !w.localStorage.getItem('routan-gps-kayitlar'), T.trips.map(t => t.title).join(','));
     ok('Konsol hatası yok (açılış)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 400));
   }
   // ---- bilgisayarda da aynı akış ----

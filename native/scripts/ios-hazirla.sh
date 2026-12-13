@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# macOS'ta (GitHub Actions) çalışır: `npx cap add ios` sonrası projeyi Rotam'a göre ayarlar.
+# macOS'ta (GitHub Actions) çalışır: `npx cap add ios` sonrası projeyi RoutAN'a göre ayarlar.
 # Kullanım: scripts/ios-hazirla.sh <sürüm> <derleme-no>
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,18 +16,18 @@ for f in splash-2732x2732.png splash-2732x2732-1.png splash-2732x2732-2.png; do
 done
 
 # Görünen ad, sürüm
-set_str CFBundleDisplayName "Rotam Dev"
+set_str CFBundleDisplayName "RoutAN Dev"
 set_str CFBundleShortVersionString "$VER"
 set_str CFBundleVersion "$BUILD"
 set_str CFBundleDevelopmentRegion "tr"
 
 # İzin açıklamaları (eksik olursa iOS uygulamayı kapatır)
-set_str NSLocationWhenInUseUsageDescription "Rotam, yolculuğunu kaydetmek ve haritada nerede olduğunu göstermek için konumunu kullanır."
-set_str NSLocationAlwaysAndWhenInUseUsageDescription "Rotam, telefon kilitliyken de yolculuğunu kaydetmeye devam edebilmek için konumunu kullanır."
-set_str NSCameraUsageDescription "Rotam, durağa fotoğraf eklemek için kamerayı kullanır."
-set_str NSMicrophoneUsageDescription "Rotam, kamera ile video çekerken mikrofonu kullanır."
-set_str NSPhotoLibraryUsageDescription "Rotam, duraklara fotoğraf eklemek için fotoğraflarını kullanır."
-set_str NSPhotoLibraryAddUsageDescription "Rotam, dışa aktardığın videoyu Fotoğraflar'a kaydedebilmek için izin ister."
+set_str NSLocationWhenInUseUsageDescription "RoutAN, yolculuğunu kaydetmek ve haritada nerede olduğunu göstermek için konumunu kullanır."
+set_str NSLocationAlwaysAndWhenInUseUsageDescription "RoutAN, telefon kilitliyken de yolculuğunu kaydetmeye devam edebilmek için konumunu kullanır."
+set_str NSCameraUsageDescription "RoutAN, durağa fotoğraf eklemek için kamerayı kullanır."
+set_str NSMicrophoneUsageDescription "RoutAN, kamera ile video çekerken mikrofonu kullanır."
+set_str NSPhotoLibraryUsageDescription "RoutAN, duraklara fotoğraf eklemek için fotoğraflarını kullanır."
+set_str NSPhotoLibraryAddUsageDescription "RoutAN, dışa aktardığın videoyu Fotoğraflar'a kaydedebilmek için izin ister."
 pb "Delete :ITSAppUsesNonExemptEncryption" 2>/dev/null || true
 pb "Add :ITSAppUsesNonExemptEncryption bool false"
 

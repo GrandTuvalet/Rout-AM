@@ -30,7 +30,7 @@ const ev = (w, el, type, init = {}) => { const e = new w.Event(type, {bubbles:tr
     let shared = null;
     const pre = w => { w.navigator.canShare = () => true; w.navigator.share = o => { shared = o; return Promise.resolve(); }; };
     const {d, w, $, errs} = boot({mobile:true, store:store(), pre}); await sleep(500);
-    w.__rotam.vxDone(fakeOut(w)); await sleep(20);
+    w.__routan.vxDone(fakeOut(w)); await sleep(20);
     const btns = [...$('dlg').querySelectorAll('button')].map(b => b.textContent);
     ok('Telefonda İndir yok: Film Rulosuna kaydet + Paylaş', btns.includes('Film Rulosuna kaydet') && btns.includes('Paylaş') && !btns.some(b => /İndir/.test(b)), btns.join('|'));
     ok('Kaydetme ipucu gösterilir', /Videoyu Kaydet/.test($('dlg').textContent));
@@ -41,28 +41,28 @@ const ev = (w, el, type, init = {}) => { const e = new w.Event(type, {bubbles:tr
   // ---- uygulama içinde: yerel köprü varsa doğrudan Fotoğraflar'a ----
   {
     let saved = null, sh = null;
-    const pre = w => { w.RotamNative = {saveVideo:(b, n) => { saved = n; return Promise.resolve(); }, shareVideo:(b, n) => { sh = n; return Promise.resolve(); }}; };
+    const pre = w => { w.RoutanNative = {saveVideo:(b, n) => { saved = n; return Promise.resolve(); }, shareVideo:(b, n) => { sh = n; return Promise.resolve(); }}; };
     const {d, w, $, errs} = boot({mobile:true, store:store(), pre, lang:'en-US'}); await sleep(500);
-    w.__rotam.vxDone(fakeOut(w)); await sleep(20);
+    w.__routan.vxDone(fakeOut(w)); await sleep(20);
     const btns = [...$('dlg').querySelectorAll('button')].map(b => b.textContent);
     ok('Uygulamada (İngilizce) Save to Camera Roll + Share', btns.includes('Save to Camera Roll') && btns.includes('Share'), btns.join('|'));
     $('dlg').querySelector('.btn-p').click(); await sleep(30);
     ok('Yerel köprü ile Fotoğraflar\'a kaydedilir', /\.mp4$/.test(saved || '') && /Camera Roll/.test($('toast').textContent), $('toast').textContent);
     $('dlg').querySelector('[data-a=share]').click(); await sleep(20);
     ok('Paylaş yerel paylaşım sayfasını açar', /\.mp4$/.test(sh || ''));
-    let sf = null; w.RotamNative.shareFile = (b, n) => { sf = n; return Promise.resolve(); };
-    $('dlg').hidden = true; w.__rotam.exportRotam && 0;
-    w.__rotam.deliverFile(new w.Blob(['x']), 'yedek.rotam'); await sleep(20);
+    let sf = null; w.RoutanNative.shareFile = (b, n) => { sf = n; return Promise.resolve(); };
+    $('dlg').hidden = true; w.__routan.exportRoutan && 0;
+    w.__routan.deliverFile(new w.Blob(['x']), 'yedek.routan'); await sleep(20);
     const fb = [...$('dlg').querySelectorAll('button')].map(b => b.textContent);
-    ok('Uygulamada .rotam: Save to Files + Share, otomatik indirme yok', fb.includes('Save to Files') && fb.includes('Share') && $('dlgT').textContent === 'File ready', fb.join('|') + ' ' + $('dlgT').textContent);
+    ok('Uygulamada .routan: Save to Files + Share, otomatik indirme yok', fb.includes('Save to Files') && fb.includes('Share') && $('dlgT').textContent === 'File ready', fb.join('|') + ' ' + $('dlgT').textContent);
     $('dlg').querySelector('.btn-p').click(); await sleep(20);
-    ok('Dosyalar\'a kaydet yerel paylaşım sayfasını açar', sf === 'yedek.rotam');
+    ok('Dosyalar\'a kaydet yerel paylaşım sayfasını açar', sf === 'yedek.routan');
     ok('Konsol hatası yok (yerel)', errs.length === 0, errs.slice(0, 2).join(' | ').slice(0, 300));
   }
   // ---- bilgisayar: otomatik kaydedilir ----
   {
     const {d, w, $} = boot({store:store()}); await sleep(500);
-    w.__rotam.vxDone(fakeOut(w)); await sleep(20);
+    w.__routan.vxDone(fakeOut(w)); await sleep(20);
     ok('Bilgisayarda video kendiliğinden kaydedilir', $('dlgT').textContent === 'Video kaydedildi' && $('dlg').querySelector('.btn-p').textContent === 'Tekrar kaydet');
   }
   R.forEach(r => console.log(r[0] + ' | ' + r[1] + (r[2] ? ' → ' + String(r[2]).slice(0, 400) : '')));

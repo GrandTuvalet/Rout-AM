@@ -24,7 +24,7 @@ function boot({mobile = false, store = null, file = require('path').join(__dirna
   let T = 0;
   const dom = new JSDOM(html, {runScripts:'dangerously', pretendToBeVisual:true, virtualConsole:vc, url:'https://localhost/',
     beforeParse(w){
-      if (store) w.localStorage.setItem('rotam-trips-v1', store);
+      if (store) w.localStorage.setItem('routan-trips-v1', store);
       w.matchMedia = q => ({matches: mobile && /max-width:\s*760px/.test(q), media:q, addEventListener(){}, removeEventListener(){}});
       w.fetch = async (u) => { u = String(u);
         if (u.includes('route/v1')){ if (state.routeFail) throw new Error('net'); return {ok:true, json:async () => ({code:'Ok', routes:[{distance:1500, geometry:{coordinates:[[12.30,45.43],[12.31,45.435],[12.32,45.44]]}}]})}; }

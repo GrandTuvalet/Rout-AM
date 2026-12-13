@@ -1,11 +1,11 @@
 {
   "appId": "app.rotam.dev",
-  "appName": "Rotam Dev",
+  "appName": "RoutAN Dev",
   "webDir": "www",
   "backgroundColor": "#1f6bff",
   "ios": {
     "contentInset": "never",
-    "scheme": "Rotam",
+    "scheme": "RoutAN",
     "limitsNavigationsToAppBoundDomains": false,
     "allowsLinkPreview": false,
     "webContentsDebuggingEnabled": true

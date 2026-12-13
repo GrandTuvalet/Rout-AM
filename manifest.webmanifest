@@ -1,6 +1,6 @@
 {
-  "name": "Rotam",
-  "short_name": "Rotam",
+  "name": "RoutAN",
+  "short_name": "RoutAN",
   "description": "Gezdiğin rotayı haritada çiz, fotoğraflarla birlikte animasyon olarak oynat.",
   "lang": "tr",
   "id": "./",
@@ -40,7 +40,8 @@
     {
       "action": "./",
       "accept": {
-        "application/x-rotam": [
+        "application/x-routan": [
+          ".routan",
           ".rotam"
         ]
       }
