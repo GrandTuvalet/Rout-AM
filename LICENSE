@@ -1,0 +1,25 @@
+Copyright (c) 2026 Atakan (GrandTuvalet). Tüm hakları saklıdır. / All rights reserved.
+
+TR
+Bu depodaki kaynak kodu, tasarımlar, logolar, simgeler ve diğer tüm içerik
+RoutAN'ın sahibine aittir. Kodun herkese açık görünmesi, kullanım izni
+verildiği anlamına gelmez. Yazılı izin olmadan kopyalanamaz, değiştirilemez,
+dağıtılamaz, başka bir ürün ya da hizmette kullanılamaz, satılamaz veya
+yapay zeka modeli eğitmek için kullanılamaz.
+
+Yalnızca https://grandtuvalet.github.io/Rout-AN/ adresindeki uygulamayı
+tarayıcıda kişisel olarak kullanabilirsiniz.
+
+EN
+All source code, designs, logos, icons and other content in this repository
+belong to the owner of RoutAN. Public visibility does not grant any licence.
+Without prior written permission you may not copy, modify, distribute,
+sublicense, sell, use in any other product or service, or use for training
+machine-learning models any part of this repository.
+
+You may only use the hosted app at https://grandtuvalet.github.io/Rout-AN/
+in your browser for personal use.
+
+Üçüncü taraf kütüphaneler (Leaflet, MapLibre GL, mp4-muxer, webm-muxer) ve
+harita verileri kendi lisanslarına tabidir. / Third-party libraries and map
+data remain under their own licences.

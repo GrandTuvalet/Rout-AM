@@ -1,0 +1,13 @@
+# Güvenlik: bağımlılıklarda açık çıkınca güncelleme önerisi (PR) gelir
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /tests
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: ios-app
+    schedule:
+      interval: monthly
