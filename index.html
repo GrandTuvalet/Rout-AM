@@ -4858,6 +4858,7 @@ async function buildRoutan(trips, kind){
   files.unshift({name:'routan.json', data:enc.encode(JSON.stringify(doc))});
   return {blob:zipBuild(files), miss, n:Object.keys(meta).length};
 }
+const SAFE_ID = /^[\w-]{1,64}$/;
 async function importRoutan(f){
   const u8 = await blobBytes(f);
   let doc, zip = null;
@@ -4877,6 +4878,11 @@ async function importRoutan(f){
   for (const t of trips){
     const legacy = !doc.format;
     if (legacy){ t.stops.forEach(s => { s.id = newId('s'); if (s.out) delete s.out.to; }); }
+    /* güvenlik: dışarıdan gelen kimlikler HTML özniteliklerine yazılır; yalnızca harf/rakam/_/- kabul edilir, gerisi yeni kimlik alır */
+    if (t.id != null && !SAFE_ID.test(t.id)) t.id = null;
+    const ren = new Map();
+    t.stops.forEach(s => { if (!SAFE_ID.test(s.id)){ const nid = newId('s'); if (s.id != null) ren.set(s.id, nid); s.id = nid; } });
+    t.stops.forEach(s => { if (s.out && typeof s.out === 'object' && s.out.to != null){ if (ren.has(s.out.to)) s.out.to = ren.get(s.out.to); else if (!SAFE_ID.test(s.out.to)) delete s.out.to; } });
     const same = t.id && DB.trips.find(x => x.id === t.id);
     if (same && tripSig(same) === tripSig(t)){ skipped++; continue; }
     if (!t.id || same) t.id = newId('t');
@@ -4887,7 +4893,7 @@ async function importRoutan(f){
         const info = doc.media && doc.media[m.id], data = info && zip && zip.get(info.path);
         if (!data){ lost++; continue; }
         const id = newId('m');
-        try { await IDB.put(id, new Blob([data], {type:info.mime || ''})); s.media.push({...m, id}); media++; }
+        try { await IDB.put(id, new Blob([data], {type:info.mime || ''})); s.media.push({...m, id, type:m.type === 'video' ? 'video' : 'image'}); media++; }
         catch(e){ lost++; }
       }
     }
@@ -5304,9 +5310,9 @@ const tripMeta = t => { const n = t.stops.filter(s => !s.hidden).length, m = tri
 function renderHome(){
   if (!MOB) return;
   const last = S, others = DB.trips.filter(t => t !== last);
-  $('hmLast').innerHTML = `<button class="hm-last" data-open="${last.id}"><span class="th">${thumbSVG(last, Math.min(840, Math.max(300, $('home').clientWidth - 40 || 360)), innerWidth > 760 ? 240 : 150)}</span><span class="tx"><span><b>${esc(last.title || 'Adsız rota')}</b><small>${tripMeta(last)}</small></span><span class="hm-go">Devam et</span></span></button>`;
+  $('hmLast').innerHTML = `<button class="hm-last" data-open="${esc(last.id)}"><span class="th">${thumbSVG(last, Math.min(840, Math.max(300, $('home').clientWidth - 40 || 360)), innerWidth > 760 ? 240 : 150)}</span><span class="tx"><span><b>${esc(last.title || 'Adsız rota')}</b><small>${tripMeta(last)}</small></span><span class="hm-go">Devam et</span></span></button>`;
   $('hmAllL').hidden = !others.length;
-  $('hmList').innerHTML = others.map(t => `<div class="hm-card" role="button" tabindex="0" data-open="${t.id}"><span class="th">${thumbSVG(t, 64, 64)}</span><span class="tx"><b>${esc(t.title || 'Adsız rota')}</b><small>${tripMeta(t)}</small></span><button class="hm-more" data-more="${t.id}" aria-label="Seçenekler"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button></div>`).join('');
+  $('hmList').innerHTML = others.map(t => `<div class="hm-card" role="button" tabindex="0" data-open="${esc(t.id)}"><span class="th">${thumbSVG(t, 64, 64)}</span><span class="tx"><b>${esc(t.title || 'Adsız rota')}</b><small>${tripMeta(t)}</small></span><button class="hm-more" data-more="${esc(t.id)}" aria-label="Seçenekler"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></button></div>`).join('');
   recHome();
 }
 function recHome(){
