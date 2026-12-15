@@ -2,6 +2,8 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Tx8B2T9GpibGQZ2wpBRJnYkwWq33gSyaKhLjSW7J3jY=' 'sha256-LC3EWR0+Zm65e39d3GF3PIuDm7XxLoqRe82ugpny+Ys=' 'sha256-g9qz+sKcOd3jR7aU2RCOekz+9izJJtyjndtw+wxdVMo=' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.opentopomap.org; media-src 'self' data: blob:; connect-src 'self' data: blob: https://tiles.openfreemap.org https://server.arcgisonline.com https://photon.komoot.io https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; manifest-src 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
@@ -31,7 +33,7 @@ try { if ((JSON.parse(localStorage.getItem('routan-settings')) || {}).logo === '
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Sora:wght@300..800&family=IBM+Plex+Mono:wght@400;600&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <style>
 /* Layout: harita her zaman tam ekran; üstünde yüzen buzlu-cam paneller.
    Masaüstü: solda yüzen panel. Telefon: kenarlardan boşluklu, sürüklenebilir alt panel.
@@ -969,7 +971,7 @@ select.cs-open{border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
 </main>
 <div class="dlg-wrap" id="dlg" hidden></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script>
 (() => {
 "use strict";
@@ -1505,6 +1507,10 @@ try { let id = localStorage.getItem(TILE_KEY); if (TILE_ARCH_TO[id]){ id = TILE_
 /* ---------- Vektör harita (MapLibre GL + OpenFreeMap) ----------
    Harita resim karosu değil veri olarak gelir; yollar ve yazılar her karede o anki yakınlıkta ve
    çıktı çözünürlüğünde yeniden çizilir. Böylece ara yakınlıklarda yazılar bulanıklaşmaz, 720p/4K fark etmez. */
+/* güvenlik (SRI): CDN'den gelen kütüphanelerin parmak izi. Dosya değiştirilmişse tarayıcı çalıştırmaz. Sürüm yükseltirken bu değerleri de güncelle (tests/README) */
+const SRI = {"maplibre-gl@5.24.1/dist/maplibre-gl.js": "sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL","maplibre-gl@5.24.1/dist/maplibre-gl.css": "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK","@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js": "sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS","mp4-muxer@5.2.2/build/mp4-muxer.js": "sha384-wr0AQH9RBAKio/g7bHM5245MBCU5B/b0Y9u42cTxRYQQJXKEijZvWEJKL9JG26hs","webm-muxer@5.1.4/build/webm-muxer.js": "sha384-7htgd8/QoXFkiw1wQVAGeC7VgGWAaWO92DSetKAptXdb3dhClQ8AGGUtzCsZ3olv"};
+const sriOf = u => SRI[String(u).replace(/^https:\/\/[^/]+\/(npm\/)?/, '')];
+const libTag = (el, u) => { const h = sriOf(u); if (h){ el.integrity = h; el.crossOrigin = 'anonymous'; } return el; };
 const GL_LIBS = {
   css:'https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css',
   gl:['https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js', 'https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js'],
@@ -1521,14 +1527,14 @@ function glLoad(){
   if (glFailed) return Promise.reject(new Error('gl'));
   if (!glLoad.p){
     const one = urls => urls.reduce((p, u) => p.catch(() => new Promise((res, rej) => {
-      const sc = document.createElement('script'); sc.src = u; sc.async = false;
+      const sc = libTag(document.createElement('script'), u); sc.src = u; sc.async = false;
       sc.onload = res; sc.onerror = () => { sc.remove(); rej(new Error('gl')); };
       document.head.appendChild(sc);
     })), Promise.reject(new Error('gl')));
     glLoad.p = Promise.race([(async () => {
       const cv = document.createElement('canvas');
       if (!(cv.getContext('webgl2') || cv.getContext('webgl'))) throw new Error('webgl');
-      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = GL_LIBS.css; document.head.appendChild(css);
+      const css = libTag(document.createElement('link'), GL_LIBS.css); css.rel = 'stylesheet'; css.href = GL_LIBS.css; document.head.appendChild(css);
       await one(GL_LIBS.gl); await one(GL_LIBS.lf);
       if (!glOK()) throw new Error('gl');
     })(), wait(20000).then(() => { throw new Error('gl'); })]).catch(e => { glFailed = true; glLoad.p = null; throw e; });
@@ -3036,7 +3042,7 @@ function vxLib(kind){
   const lib = VX_LIBS[kind];
   if (window[lib.g]) return Promise.resolve(window[lib.g]);
   return lib.urls.reduce((p, u) => p.catch(() => new Promise((res, rej) => {
-    const sc = document.createElement('script'); sc.src = u; sc.async = true;
+    const sc = libTag(document.createElement('script'), u); sc.src = u; sc.async = true;
     sc.onload = () => window[lib.g] ? res(window[lib.g]) : rej(new Error('lib'));
     sc.onerror = () => { sc.remove(); rej(new Error('lib')); };
     document.head.appendChild(sc);

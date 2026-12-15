@@ -1,7 +1,7 @@
 /* RoutAN service worker: test amaçlı PWA. Uygulama kabuğu çevrimdışı açılır.
    Sayfa önce ağdan alınır (yeni sürüm hemen gelir), ağ yoksa önbellekten.
    Harita karoları, yol bulma ve adres arama önbelleğe alınmaz. */
-const V = 'routan-v8';   /* ad: RoutAN */
+const V = 'routan-v9';   /* ad: RoutAN */
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon-64.png', './icons/favicon.ico', './icons/logo-mavi.png', './icons/logo-mor.png', './icons/logo-tek-renk.png', './icons/favicon-64-mor.png', './icons/apple-touch-icon-mor.png'];
 const LIBS = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com)\//;
 
@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin || LIBS.test(r.url)){
     e.respondWith(caches.open(V).then(c => c.match(r).then(hit => {
       const net = fetch(r).then(res => { if (res.ok || res.type === 'opaque') c.put(r, res.clone()); return res; });
-      if (hit){ net.catch(() => {}); return hit; }
+      /* güvenlik (SRI): parmak izli kütüphane isteği CORS ister; eski önbellekteki opak kopya kullanılamaz, ağdan alınır */
+      if (hit && !(hit.type === 'opaque' && r.mode === 'cors')){ net.catch(() => {}); return hit; }
       return net;
     })));
   }

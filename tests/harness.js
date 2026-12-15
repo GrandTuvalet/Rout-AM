@@ -18,7 +18,7 @@ function scanI18n(w){
 process.on('exit', () => { if (process.env.I18N_SCAN && LEFT.size) fs.appendFileSync('/tmp/i18n-left.txt', [...LEFT].join('\n') + '\n'); });
 function boot({mobile = false, store = null, file = require('path').join(__dirname, '..', 'index.html'), geo = null, fastTimers = true, pre = null, lang = process.env.I18N_SCAN ? 'en-US' : 'tr-TR'} = {}){
   let html = fs.readFileSync(file, 'utf8');
-  html = html.replace(/<script src="https:\/\/cdnjs[^"]+"><\/script>/, () => '<script>' + lf + '</script>').replace(/<link[^>]+>/g, '');
+  html = html.replace(/<script src="https:\/\/[^"]+\/leaflet(\.min)?\.js"[^>]*><\/script>/, () => '<script>' + lf + '</script>').replace(/<link[^>]+>/g, '');
   const errs = []; const vc = new VirtualConsole();
   vc.on('jsdomError', e => { const m = e.detail && e.detail.message || e.message; if (!/Not implemented: HTMLMediaElement/.test(m)) errs.push((e.detail && e.detail.stack) || m); });
   let T = 0;

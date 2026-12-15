@@ -38,6 +38,22 @@ async function importJSON(w, $, obj, name = 'x.routan'){
     ok('Hata yok (temiz)', !errs.length, errs[0]);
     w.close();
   }
+  // CSP ve SRI yerinde
+  {
+    const fs = require('fs'), path = require('path'), {apply} = require('./csp');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    ok('CSP satırı var', /<meta http-equiv="Content-Security-Policy"/.test(html));
+    ok('CSP satır içi parmak izleri güncel (node tests/csp.js)', apply(html) === html);
+    ok("CSP 'unsafe-eval' ve satır içi script serbestliği yok", !/script-src[^;]*'unsafe-(eval|inline)'/.test(html));
+    ok('object-src none, base-uri self', /object-src 'none'/.test(html) && /base-uri 'self'/.test(html));
+    const ext = [...html.matchAll(/<script src="(https:[^"]+)"([^>]*)>/g)];
+    ok('Dış scriptlerde integrity + crossorigin', ext.length > 0 && ext.every(m => /integrity="sha384-/.test(m[2]) && /crossorigin="anonymous"/.test(m[2])), ext.length);
+    const urls = [...html.matchAll(/'(https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com)\/[^']+)'/g)].map(m => m[1]);
+    const sri = JSON.parse(html.match(/const SRI = (\{[^\n]*\});/)[1]);
+    const key = u => u.replace(/^https:\/\/[^/]+\/(npm\/)?/, '');
+    ok('Dinamik yüklenen her kütüphanenin parmak izi var', urls.length >= 6 && urls.every(u => sri[key(u)]), urls.filter(u => !sri[key(u)]).join(' '));
+    ok('Uygulama kodunda eval/new Function yok', !/\beval\(|new Function\(/.test(html));
+  }
   R.forEach(r => console.log(r[0], r[1], r[2] !== '' && r[2] !== undefined ? '· ' + r[2] : ''));
   const f = R.filter(r => r[0] === 'FAIL').length; console.log(`testY: ${R.length - f}/${R.length}`); process.exit(f ? 1 : 0);
 })();
